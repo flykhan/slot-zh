@@ -7,7 +7,7 @@
 ## 改了什么
 
 - 设备端界面文案译为简体中文，覆盖主界面、设置菜单、快捷菜单、提示条等。
-- 新增 Noto Sans SC 子集字体（wght=400，`pyftsubset` 子集化）作为 CJK 回退字体，原有 label 字体与符号字形不动，ASCII 外观与上游一致。
+- 新增 Noto Sans SC 子集字体（wght=400，`pyftsubset` 子集化）作为 CJK 回退字体：GB2312 全集 6763 个汉字 + 日文假名 + 常用符号，共 7655 字形，所以中文 ROM 标题、昵称也能正常显示。原有 label 字体与符号字形不动，ASCII 外观与上游一致。
 - 中文断行与文字度量按 CJK 规则处理（不再按西文词边界断行）。
 - 默认中文，可在 System 设置页最下面「语言 / Language」切回 English；选择写进 `Config/slot.state` 的 `language=zh|en`，切换即时生效（重建文字贴图，不需要重启）。
 

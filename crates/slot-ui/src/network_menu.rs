@@ -91,7 +91,7 @@ fn glyph_face(ch: char, px: f32, glyphs: &[char], ink: [u8; 3]) -> UndoFace {
             h: 1,
         };
     };
-    let (m, cov) = font.rasterize(ch, px);
+    let (m, cov) = crate::font::rasterize_in(font, ch, px);
     let x0 = m.xmin - f.left;
     let y0 = f.top - (m.ymin + m.height as i32);
     let mut rgba = vec![0u8; (f.w * f.h * 4) as usize];

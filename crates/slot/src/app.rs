@@ -786,6 +786,9 @@ pub struct App {
     shelf_platform: slot_ui::Printed,
     shelf_title: slot_ui::Printed,
     name_pending: bool,
+    /// Set when the interface language changes; the frontend rebuilds every
+    /// face that had words baked into it and clears this.
+    text_dirty: bool,
     slot_letter: Option<char>,
     shelf_named: Option<Millis>,
     shelf_clock: slot_ui::Printed,
@@ -1048,6 +1051,9 @@ impl App {
             .unwrap_or(0);
         let state_writer = crate::state_writer::StateWriter::spawn();
         let card_writes = state_writer.card_writes();
+        // A fresh App starts in the shipped default (Chinese); `open` overrides
+        // it from Config/slot.state.
+        slot_ui::set_language(slot_store::Language::Zh);
         App {
             radio: radio_jobs(),
             update_jobs: no_update_jobs(),
@@ -1321,6 +1327,7 @@ impl App {
             shelf_platform: slot_ui::Printed::default(),
             shelf_title: slot_ui::Printed::default(),
             name_pending: false,
+            text_dirty: false,
             slot_letter: None,
             shelf_named: None,
             shelf_clock: slot_ui::Printed::default(),
@@ -1378,6 +1385,7 @@ impl App {
         app.root = Some(root.to_path_buf());
         app.loading = loading;
         app.state = read_slot_state(root);
+        slot_ui::set_language(app.state.language);
         let turbo_off = slot_store::legacy_turbo_off(root);
         app.give_wallpapers(root);
         tell_libc_the_zone(app.state.zone);
@@ -2928,6 +2936,10 @@ impl App {
                 QuickValue::Show
             } else {
                 QuickValue::Hide
+            }),
+            QuickRow::Language => Some(match self.state.language {
+                slot_store::Language::Zh => QuickValue::Chinese,
+                slot_store::Language::En => QuickValue::English,
             }),
             QuickRow::BatteryDisplay => Some(match self.state.battery_display {
                 BatteryDisplay::Both => QuickValue::Both,
@@ -5041,6 +5053,27 @@ impl App {
         self.state.appearance.light()
     }
 
+    pub fn language(&self) -> slot_store::Language {
+        self.state.language
+    }
+
+    /// Change the interface language and persist it. The frontend picks
+    /// `take_text_dirty` up on the next frame and rebuilds the text faces, so
+    /// the switch is immediate (no restart).
+    pub fn set_language(&mut self, language: slot_store::Language) {
+        if self.state.language == language {
+            return;
+        }
+        self.state.language = language;
+        slot_ui::set_language(language);
+        self.text_dirty = true;
+        self.persist();
+    }
+
+    pub fn take_text_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.text_dirty)
+    }
+
     pub fn status_ink(&self) -> [u8; 3] {
         match self.phase {
             Phase::Playing { .. } | Phase::Polaroids { .. } => footer_ink(false),
@@ -6523,7 +6556,7 @@ impl App {
             QuickRow::Nickname => {
                 let text = self.state.nickname.clone();
                 self.open_keyboard(
-                    "Nickname",
+                    slot_ui::t("Nickname"),
                     None,
                     KeyboardFor::Nickname,
                     slot_ui::Layout::General,
@@ -6533,7 +6566,7 @@ impl App {
             QuickRow::RommServer => {
                 let text = self.romm.server.clone();
                 self.open_keyboard(
-                    "Server",
+                    slot_ui::t("Server"),
                     None,
                     KeyboardFor::RommServer,
                     slot_ui::Layout::Host,
@@ -6543,7 +6576,7 @@ impl App {
             QuickRow::RommPort => {
                 let text = self.romm.port.map(|p| p.to_string()).unwrap_or_default();
                 self.open_keyboard(
-                    "Port",
+                    slot_ui::t("Port"),
                     None,
                     KeyboardFor::RommPort,
                     slot_ui::Layout::Numeric,
@@ -6554,7 +6587,8 @@ impl App {
             QuickRow::RommDisconnect => {
                 self.romm_jobs.ask(RommJob::Disconnect(self.romm.clone()));
             }
-            QuickRow::RommStatus | QuickRow::RommPairedServer => {}
+            // Language is a plain on/off row: opening it changes nothing.
+            QuickRow::RommStatus | QuickRow::RommPairedServer | QuickRow::Language => {}
             QuickRow::Screen
             | QuickRow::ScreenGeneral
             | QuickRow::Game
@@ -6683,6 +6717,9 @@ impl App {
     }
 
     fn change_setting(&mut self, row: QuickRow, right: bool) {
+        if row == QuickRow::Language {
+            return self.set_language(self.state.language.other());
+        }
         match row {
             QuickRow::RommProtocol => {
                 self.romm.protocol = match self.romm.protocol {
@@ -6898,7 +6935,9 @@ impl App {
             QuickRow::Theme => s.appearance = s.appearance.toggle(),
             QuickRow::BatteryDisplay => s.battery_display = s.battery_display.step(right),
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
-            QuickRow::ScreenGeneral
+            // Language is handled at the top of `change_setting`.
+            QuickRow::Language
+            | QuickRow::ScreenGeneral
             | QuickRow::Brightness
             | QuickRow::BlueLight
             | QuickRow::Saturation

@@ -576,7 +576,7 @@ fn a_shortcut_on_a_console_button_names_it() {
     assert_eq!(s.app().toast(), Some(Toast::Duplicate(QuickRow::GameA)));
     assert_eq!(
         Toast::Duplicate(QuickRow::GameA).text(),
-        "Same as Console A Button"
+        slot_ui::sentence("Same as Console {}", slot_ui::t("A Button"))
     );
 }
 
@@ -648,7 +648,7 @@ fn a_pair_holding_another_shortcuts_button_names_it() {
     );
     assert_eq!(
         Toast::Duplicate(QuickRow::ScFastForward).text(),
-        "Same as Fast Forward"
+        slot_ui::sentence("Same as {}", slot_ui::t("Fast Forward"))
     );
 }
 

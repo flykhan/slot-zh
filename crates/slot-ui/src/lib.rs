@@ -16,9 +16,11 @@ mod checkbox;
 mod clock;
 mod draw;
 mod edit_text;
+pub mod font;
 mod footer;
 mod guide;
 mod hud;
+pub mod i18n;
 mod icon;
 mod keyboard;
 mod link_art;
@@ -99,6 +101,7 @@ pub use hud::{
     badge_at, ff_badge, footer_ink, FfState, Hud, HudKind, LinkBadge, Millis, ALARM_BAND_H,
     HUD_ICON_PX, HUD_INK, HUD_MS, LINK_HOST_INK, LINK_JOIN_INK, PLATE_H,
 };
+pub use i18n::{language, language_name, sentence, set_language, t, Language};
 pub use icon::{badge_face, heart_face, icon_box, icon_face, warm_fonts, Badge, Icon};
 pub use keyboard::{
     draw_keyboard, draw_keyboard_legends, key_rect, keyboard_cap_faces, keyboard_faces,

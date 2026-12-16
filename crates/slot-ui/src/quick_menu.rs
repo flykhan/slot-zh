@@ -1,5 +1,6 @@
 use crate::bitmaps::{button_legend, ButtonLegend};
 use crate::draw::{Canvas, Draw, TexId, OUT_H, OUT_W};
+use crate::i18n::{sentence, t};
 use crate::icon::{Icon, WARNING_INK};
 use crate::plate::{blit, word_face, word_ink, UndoFace, CAP_GAP, HINT_EDGE};
 use crate::power_menu::{MENU_H, MENU_INK, MENU_PAD, MENU_PX};
@@ -146,10 +147,11 @@ pub enum QuickRow {
     Overlay,
     BatteryDisplay,
     System,
+    Language,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 135 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 136 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -287,6 +289,7 @@ impl QuickRow {
         QuickRow::Overlay,
         QuickRow::BatteryDisplay,
         QuickRow::System,
+        QuickRow::Language,
     ];
 
     pub const MAIN: [QuickRow; 6] = [
@@ -309,10 +312,11 @@ impl QuickRow {
         QuickRow::KidShelf,
     ];
 
-    pub const SYSTEM: [QuickRow; 7] = [
+    pub const SYSTEM: [QuickRow; 8] = [
         QuickRow::Wifi,
         QuickRow::DateTime,
         QuickRow::Nickname,
+        QuickRow::Language,
         QuickRow::LidOff,
         QuickRow::BatteryDisplay,
         QuickRow::CheckUpdates,
@@ -554,7 +558,8 @@ impl QuickRow {
             | QuickRow::BatteryDisplay
             | QuickRow::CheckUpdates
             | QuickRow::About
-            | QuickRow::Nickname => &QuickRow::SYSTEM,
+            | QuickRow::Nickname
+            | QuickRow::Language => &QuickRow::SYSTEM,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
             QuickRow::FetchArt | QuickRow::Romm | QuickRow::Server => &QuickRow::NETWORK,
             #[cfg(feature = "nds")]
@@ -687,73 +692,74 @@ impl QuickRow {
 
     pub fn label(self) -> &'static str {
         match self {
-            QuickRow::FastForward => "Fast Forward",
-            QuickRow::FastForwardSound => "Fast Forward Sound",
-            QuickRow::Screen => "Screen",
-            QuickRow::Rumble => "Rumble",
-            QuickRow::LeftStick => "Left Stick as D-Pad",
-            QuickRow::ScreenGeneral => "General",
-            QuickRow::Brightness | QuickRow::PlayBrightness => "Brightness",
-            QuickRow::BlueLight | QuickRow::PlayBlueLight => "Blue Light",
-            QuickRow::Saturation | QuickRow::PlaySaturation => "Saturation",
-            QuickRow::Contrast | QuickRow::PlayContrast => "Contrast",
-            QuickRow::DateTime => "Date & Time",
-            QuickRow::About => "About",
-            QuickRow::GbaShader => "Shader",
-            QuickRow::GbShader => "Shader",
-            QuickRow::GbcShader => "Shader",
-            QuickRow::GbaColourCorrection => "Color Correction",
-            QuickRow::GbColourCorrection => "Color Correction",
-            QuickRow::GbcColourCorrection => "Color Correction",
-            QuickRow::Game => "Gameplay",
-            QuickRow::ResumeInsert => "Resume on Insert",
-            QuickRow::ResumePowerOn => "Resume on Power On",
-            QuickRow::Rewind => "Rewind",
-            QuickRow::GbPalette => "Palette",
-            QuickRow::Theme => "Theme",
-            QuickRow::Wallpaper => "Wallpaper",
-            QuickRow::Recents => "Recents",
-            QuickRow::ShelfMode => "Shelf Mode",
-            QuickRow::ShowTitles => "Game Titles",
-            QuickRow::WallpaperTint => "Wallpaper Tint",
-            QuickRow::Resume => "Resume",
-            QuickRow::UndoSave => "Undo Save",
-            QuickRow::UndoLoad => "Undo Load",
-            QuickRow::UndoReset => "Undo Reset",
-            QuickRow::States => "States",
-            QuickRow::Screenshots => "Screenshots",
-            QuickRow::Guide => "Guide",
-            QuickRow::Settings => "Settings",
-            QuickRow::ExitGame => "Exit Game",
-            QuickRow::General => "Shelf",
-            QuickRow::System => "System",
-            QuickRow::BatteryDisplay => "Battery Display",
-            QuickRow::LidOff => "Lid Power Off",
-            QuickRow::KidMode => "Kid Mode",
-            QuickRow::KidShelf => "Kid Shelf",
-            QuickRow::FetchArt => "Fetch Missing Art",
+            QuickRow::FastForward => t("Fast Forward"),
+            QuickRow::FastForwardSound => t("Fast Forward Sound"),
+            QuickRow::Screen => t("Screen"),
+            QuickRow::Rumble => t("Rumble"),
+            QuickRow::LeftStick => t("Left Stick as D-Pad"),
+            QuickRow::ScreenGeneral => t("General"),
+            QuickRow::Brightness | QuickRow::PlayBrightness => t("Brightness"),
+            QuickRow::BlueLight | QuickRow::PlayBlueLight => t("Blue Light"),
+            QuickRow::Saturation | QuickRow::PlaySaturation => t("Saturation"),
+            QuickRow::Contrast | QuickRow::PlayContrast => t("Contrast"),
+            QuickRow::DateTime => t("Date & Time"),
+            QuickRow::About => t("About"),
+            QuickRow::GbaShader => t("Shader"),
+            QuickRow::GbShader => t("Shader"),
+            QuickRow::GbcShader => t("Shader"),
+            QuickRow::GbaColourCorrection => t("Color Correction"),
+            QuickRow::GbColourCorrection => t("Color Correction"),
+            QuickRow::GbcColourCorrection => t("Color Correction"),
+            QuickRow::Game => t("Gameplay"),
+            QuickRow::ResumeInsert => t("Resume on Insert"),
+            QuickRow::ResumePowerOn => t("Resume on Power On"),
+            QuickRow::Rewind => t("Rewind"),
+            QuickRow::GbPalette => t("Palette"),
+            QuickRow::Theme => t("Theme"),
+            QuickRow::Wallpaper => t("Wallpaper"),
+            QuickRow::Recents => t("Recents"),
+            QuickRow::ShelfMode => t("Shelf Mode"),
+            QuickRow::ShowTitles => t("Game Titles"),
+            QuickRow::WallpaperTint => t("Wallpaper Tint"),
+            QuickRow::Resume => t("Resume"),
+            QuickRow::UndoSave => t("Undo Save"),
+            QuickRow::UndoLoad => t("Undo Load"),
+            QuickRow::UndoReset => t("Undo Reset"),
+            QuickRow::States => t("States"),
+            QuickRow::Screenshots => t("Screenshots"),
+            QuickRow::Guide => t("Guide"),
+            QuickRow::Settings => t("Settings"),
+            QuickRow::ExitGame => t("Exit Game"),
+            QuickRow::General => t("Shelf"),
+            QuickRow::System => t("System"),
+            QuickRow::BatteryDisplay => t("Battery Display"),
+            QuickRow::Language => t("Language"),
+            QuickRow::LidOff => t("Lid Power Off"),
+            QuickRow::KidMode => t("Kid Mode"),
+            QuickRow::KidShelf => t("Kid Shelf"),
+            QuickRow::FetchArt => t("Fetch Missing Art"),
             #[cfg(feature = "nds")]
-            QuickRow::FetchBoxArt => "Fetch Box Art",
-            QuickRow::Network => "Tools",
-            QuickRow::Wifi | QuickRow::WifiPower => "Wi-Fi",
-            QuickRow::Networks => "Network",
-            QuickRow::CheckUpdates => "Check for Updates",
-            QuickRow::Server => "Gamebit",
-            QuickRow::Nickname => "Nickname",
-            QuickRow::Romm => "RomM",
-            QuickRow::RommProtocol => "Protocol",
-            QuickRow::RommServer | QuickRow::RommPairedServer => "Server",
-            QuickRow::RommPort => "Port",
-            QuickRow::RommSelfSigned => "Accept Self-Signed",
-            QuickRow::RommPair => "Pair",
-            QuickRow::RommStatus => "Status",
-            QuickRow::RommDisconnect => "Disconnect",
-            QuickRow::Controls => "Controls",
-            QuickRow::ControlsShelf => "Shelf",
-            QuickRow::ControlsCollections => "Collections",
-            QuickRow::ControlsInGame => "In-Game",
-            QuickRow::PlayControls => "Controls",
-            QuickRow::Shortcuts => "Shortcuts",
+            QuickRow::FetchBoxArt => t("Fetch Box Art"),
+            QuickRow::Network => t("Tools"),
+            QuickRow::Wifi | QuickRow::WifiPower => t("Wi-Fi"),
+            QuickRow::Networks => t("Network"),
+            QuickRow::CheckUpdates => t("Check for Updates"),
+            QuickRow::Server => t("Gamebit"),
+            QuickRow::Nickname => t("Nickname"),
+            QuickRow::Romm => t("RomM"),
+            QuickRow::RommProtocol => t("Protocol"),
+            QuickRow::RommServer | QuickRow::RommPairedServer => t("Server"),
+            QuickRow::RommPort => t("Port"),
+            QuickRow::RommSelfSigned => t("Accept Self-Signed"),
+            QuickRow::RommPair => t("Pair"),
+            QuickRow::RommStatus => t("Status"),
+            QuickRow::RommDisconnect => t("Disconnect"),
+            QuickRow::Controls => t("Controls"),
+            QuickRow::ControlsShelf => t("Shelf"),
+            QuickRow::ControlsCollections => t("Collections"),
+            QuickRow::ControlsInGame => t("In-Game"),
+            QuickRow::PlayControls => t("Controls"),
+            QuickRow::Shortcuts => t("Shortcuts"),
             QuickRow::GameUp
             | QuickRow::GameDown
             | QuickRow::GameLeft
@@ -765,7 +771,7 @@ impl QuickRow {
             | QuickRow::GameL
             | QuickRow::GameR
             | QuickRow::GameTurboA
-            | QuickRow::GameTurboB => self.game_button().map_or("", GameButton::label),
+            | QuickRow::GameTurboB => self.game_button().map_or("", |b| t(b.label())),
             QuickRow::ScSave
             | QuickRow::ScLoad
             | QuickRow::ScScreenshot
@@ -784,37 +790,37 @@ impl QuickRow {
             | QuickRow::ScSunlightUp
             | QuickRow::ScSunlightDown
             | QuickRow::ScReset
-            | QuickRow::ScGuide => self.shortcut().map_or("", Shortcut::label),
+            | QuickRow::ScGuide => self.shortcut().map_or("", |s| t(s.label())),
             QuickRow::ShelfPrev
             | QuickRow::ShelfNext
             | QuickRow::ShelfFavorite
             | QuickRow::ShelfForget
             | QuickRow::CollPrev
-            | QuickRow::CollNext => self.carousel_action().map_or("", CarouselAction::label),
-            QuickRow::PlayScreen => "Screen",
-            QuickRow::PlayGameplay => "Gameplay",
-            QuickRow::Shader => "Shader",
-            QuickRow::ColourCorrection => "Color Correction",
-            QuickRow::Palette => "Palette",
-            QuickRow::ScreenGba => "Game Boy Advance",
-            QuickRow::ScreenGbc => "Game Boy Color",
-            QuickRow::ScreenGb => "Game Boy",
-            QuickRow::GbBezel => "Bezel",
-            QuickRow::GbcBezel => "Bezel",
+            | QuickRow::CollNext => self.carousel_action().map_or("", |a| t(a.label())),
+            QuickRow::PlayScreen => t("Screen"),
+            QuickRow::PlayGameplay => t("Gameplay"),
+            QuickRow::Shader => t("Shader"),
+            QuickRow::ColourCorrection => t("Color Correction"),
+            QuickRow::Palette => t("Palette"),
+            QuickRow::ScreenGba => t("Game Boy Advance"),
+            QuickRow::ScreenGbc => t("Game Boy Color"),
+            QuickRow::ScreenGb => t("Game Boy"),
+            QuickRow::GbBezel => t("Bezel"),
+            QuickRow::GbcBezel => t("Bezel"),
             QuickRow::GbaScale | QuickRow::GbScale | QuickRow::GbcScale | QuickRow::Scale => {
-                "Scale"
+                t("Scale")
             }
-            QuickRow::GbStretch | QuickRow::GbcStretch | QuickRow::Stretch => "Stretch",
+            QuickRow::GbStretch | QuickRow::GbcStretch | QuickRow::Stretch => t("Stretch"),
             QuickRow::GbaBlending
             | QuickRow::GbcBlending
             | QuickRow::GbBlending
-            | QuickRow::Blending => "Frame Blending",
-            QuickRow::GbaBezel => "Bezel",
-            QuickRow::Bezel => "Bezel",
+            | QuickRow::Blending => t("Frame Blending"),
+            QuickRow::GbaBezel => t("Bezel"),
+            QuickRow::Bezel => t("Bezel"),
             QuickRow::GbaOverlay
             | QuickRow::GbOverlay
             | QuickRow::GbcOverlay
-            | QuickRow::Overlay => "Overlay",
+            | QuickRow::Overlay => t("Overlay"),
         }
     }
 
@@ -998,10 +1004,12 @@ pub enum QuickValue {
     Both,
     Icon,
     Percentage,
+    Chinese,
+    English,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 57] = [
+    pub const ALL: [QuickValue; 59] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1059,6 +1067,8 @@ impl QuickValue {
         QuickValue::Both,
         QuickValue::Icon,
         QuickValue::Percentage,
+        QuickValue::Chinese,
+        QuickValue::English,
     ];
 
     pub const LEVELS: [QuickValue; 16] = [
@@ -1095,63 +1105,65 @@ impl QuickValue {
 
     pub fn text(self) -> &'static str {
         match self {
-            QuickValue::Speed1_5 => "1.5×",
-            QuickValue::Speed2 => "2×",
-            QuickValue::Speed3 => "3×",
-            QuickValue::Speed4 => "4×",
-            QuickValue::Speed6 => "6×",
-            QuickValue::On => "On",
-            QuickValue::Off => "Off",
-            QuickValue::Lcd3x => "LCD",
-            QuickValue::Grid => "Grid",
-            QuickValue::Dot => "Dot",
-            QuickValue::Simpletex => "Simpletex",
-            QuickValue::Shimmerless => "Shimmerless",
-            QuickValue::Dark => "Dark",
-            QuickValue::Light => "Light",
-            QuickValue::Show => "Show",
-            QuickValue::Hide => "Hide",
-            QuickValue::All => "All",
-            QuickValue::Collections => "Collections",
-            QuickValue::OneShelf => "One Shelf",
-            QuickValue::Shelves => "Shelves",
-            QuickValue::Both => "Both",
-            QuickValue::Icon => "Icon",
-            QuickValue::Percentage => "Percentage",
-            QuickValue::Low => "25%",
-            QuickValue::Medium => "45%",
-            QuickValue::High => "65%",
-            QuickValue::Min1 => "1 min",
-            QuickValue::Min3 => "3 min",
-            QuickValue::Min5 => "5 min",
-            QuickValue::Min10 => "10 min",
-            QuickValue::Min15 => "15 min",
-            QuickValue::Min30 => "30 min",
-            QuickValue::Level0 => "0",
-            QuickValue::Level1 => "1",
-            QuickValue::Level2 => "2",
-            QuickValue::Level3 => "3",
-            QuickValue::Level4 => "4",
-            QuickValue::Level5 => "5",
-            QuickValue::Level6 => "6",
-            QuickValue::Level7 => "7",
-            QuickValue::Level8 => "8",
-            QuickValue::Level9 => "9",
-            QuickValue::Level10 => "10",
-            QuickValue::Level11 => "11",
-            QuickValue::Level12 => "12",
-            QuickValue::Level13 => "13",
-            QuickValue::Level14 => "14",
-            QuickValue::Level15 => "15",
-            QuickValue::SpFrame => "SP Screen",
-            QuickValue::Integer => "Integer",
-            QuickValue::Fit => "Fit",
-            QuickValue::Classic => "Classic",
-            QuickValue::FullScreen => "Full Screen",
-            QuickValue::Mix => "Mix",
-            QuickValue::Ghosting => "Ghosting",
-            QuickValue::Https => "HTTPS",
-            QuickValue::Http => "HTTP",
+            QuickValue::Speed1_5 => t("1.5×"),
+            QuickValue::Speed2 => t("2×"),
+            QuickValue::Speed3 => t("3×"),
+            QuickValue::Speed4 => t("4×"),
+            QuickValue::Speed6 => t("6×"),
+            QuickValue::On => t("On"),
+            QuickValue::Off => t("Off"),
+            QuickValue::Lcd3x => t("LCD"),
+            QuickValue::Grid => t("Grid"),
+            QuickValue::Dot => t("Dot"),
+            QuickValue::Simpletex => t("Simpletex"),
+            QuickValue::Shimmerless => t("Shimmerless"),
+            QuickValue::Dark => t("Dark"),
+            QuickValue::Light => t("Light"),
+            QuickValue::Show => t("Show"),
+            QuickValue::Hide => t("Hide"),
+            QuickValue::All => t("All"),
+            QuickValue::Collections => t("Collections"),
+            QuickValue::OneShelf => t("One Shelf"),
+            QuickValue::Shelves => t("Shelves"),
+            QuickValue::Both => t("Both"),
+            QuickValue::Icon => t("Icon"),
+            QuickValue::Percentage => t("Percentage"),
+            QuickValue::Chinese => crate::i18n::language_name(crate::i18n::Language::Zh),
+            QuickValue::English => crate::i18n::language_name(crate::i18n::Language::En),
+            QuickValue::Low => t("25%"),
+            QuickValue::Medium => t("45%"),
+            QuickValue::High => t("65%"),
+            QuickValue::Min1 => t("1 min"),
+            QuickValue::Min3 => t("3 min"),
+            QuickValue::Min5 => t("5 min"),
+            QuickValue::Min10 => t("10 min"),
+            QuickValue::Min15 => t("15 min"),
+            QuickValue::Min30 => t("30 min"),
+            QuickValue::Level0 => t("0"),
+            QuickValue::Level1 => t("1"),
+            QuickValue::Level2 => t("2"),
+            QuickValue::Level3 => t("3"),
+            QuickValue::Level4 => t("4"),
+            QuickValue::Level5 => t("5"),
+            QuickValue::Level6 => t("6"),
+            QuickValue::Level7 => t("7"),
+            QuickValue::Level8 => t("8"),
+            QuickValue::Level9 => t("9"),
+            QuickValue::Level10 => t("10"),
+            QuickValue::Level11 => t("11"),
+            QuickValue::Level12 => t("12"),
+            QuickValue::Level13 => t("13"),
+            QuickValue::Level14 => t("14"),
+            QuickValue::Level15 => t("15"),
+            QuickValue::SpFrame => t("SP Screen"),
+            QuickValue::Integer => t("Integer"),
+            QuickValue::Fit => t("Fit"),
+            QuickValue::Classic => t("Classic"),
+            QuickValue::FullScreen => t("Full Screen"),
+            QuickValue::Mix => t("Mix"),
+            QuickValue::Ghosting => t("Ghosting"),
+            QuickValue::Https => t("HTTPS"),
+            QuickValue::Http => t("HTTP"),
         }
     }
 
@@ -1328,40 +1340,40 @@ pub(crate) fn quick_text_face(label: &str, colour: [u8; 3]) -> UndoFace {
 pub fn quick_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Change",
+            t("Change"),
             hint,
             false,
         ),
-        with_hint(button_face(ButtonLegend::A), "Open", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Resume", hint, true),
-        with_hint(button_face(ButtonLegend::X), "Restart", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Set", hint, false),
-        with_hint(button_face(ButtonLegend::X), "Clear", hint, false),
-        with_hint(button_face(ButtonLegend::Y), "Reset All", hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Open"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Resume"), hint, true),
+        with_hint(button_face(ButtonLegend::X), t("Restart"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Set"), hint, false),
+        with_hint(button_face(ButtonLegend::X), t("Clear"), hint, false),
+        with_hint(button_face(ButtonLegend::Y), t("Reset All"), hint, true),
     ]
 }
 
 pub fn picking_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
-        with_hint(button_face(ButtonLegend::A), "Select", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Unselect", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
-        with_hint(button_face(ButtonLegend::A), "Add", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Keep", hint, true),
-        with_hint(button_face(ButtonLegend::A), "Remove", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Drop", hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Select"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Unselect"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Add"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Keep"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Remove"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Drop"), hint, false),
     ]
 }
 
 pub fn add_legend(ink: [u8; 3], n: usize) -> UndoFace {
     with_hint(
         button_face(ButtonLegend::Start),
-        &format!("Add {n}"),
+        &sentence("Add {}", &n.to_string()),
         Some(ink),
         false,
     )
@@ -1409,14 +1421,14 @@ pub fn quick_description_face(lines: &[&str]) -> UndoFace {
 pub fn core_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
     let hint = Some(ink);
     vec![
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Swap",
+            t("Swap"),
             hint,
             true,
         ),
-        with_hint(button_face(ButtonLegend::A), "Choose", hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Choose"), hint, false),
     ]
 }
 
@@ -1424,66 +1436,66 @@ pub fn core_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
 pub fn link_button_legends(ink: [u8; 3]) -> Vec<UndoFace> {
     let hint = Some(ink);
     vec![
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
-        with_hint(button_face(ButtonLegend::Select), "Mode", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
+        with_hint(button_face(ButtonLegend::Select), t("Mode"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Swap",
+            t("Swap"),
             hint,
             false,
         ),
-        with_hint(button_face(ButtonLegend::A), "Link", hint, false),
-        with_hint(button_face(ButtonLegend::A), "OK", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Back", hint, true),
-        with_hint(button_face(ButtonLegend::A), "End Link", hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Link"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("OK"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Back"), hint, true),
+        with_hint(button_face(ButtonLegend::A), t("End Link"), hint, false),
     ]
 }
 
 pub fn clock_legend_faces(ink: [u8; 3]) -> [UndoFace; 6] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::A), "Done", hint, false),
-        with_hint(up_down_pair(), "Change", hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Done"), hint, false),
+        with_hint(up_down_pair(), t("Change"), hint, false),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Page",
+            t("Page"),
             hint,
             false,
         ),
-        with_hint(button_face(ButtonLegend::A), "Change", hint, false),
-        with_hint(button_face(ButtonLegend::A), "Select", hint, false),
-        with_hint(button_face(ButtonLegend::B), "Done", hint, true),
+        with_hint(button_face(ButtonLegend::A), t("Change"), hint, false),
+        with_hint(button_face(ButtonLegend::A), t("Select"), hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Done"), hint, true),
     ]
 }
 
 pub fn repair_legends(ink: [u8; 3]) -> [UndoFace; 2] {
-    prompt_legends(ink, "Not now", "Repair")
+    prompt_legends(ink, t("Not now"), t("Repair"))
 }
 
 pub fn update_legends(ink: [u8; 3]) -> [UndoFace; 3] {
-    let [cancel, install] = prompt_legends(ink, "Cancel", "Install");
+    let [cancel, install] = prompt_legends(ink, t("Cancel"), t("Install"));
     [
         cancel,
         install,
-        with_hint(button_face(ButtonLegend::B), "Back", Some(ink), true),
+        with_hint(button_face(ButtonLegend::B), t("Back"), Some(ink), true),
     ]
 }
 
 pub fn delete_legends(ink: [u8; 3]) -> [UndoFace; 2] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Keep", hint, true),
-        with_hint(button_face(ButtonLegend::X), "Delete", hint, false),
+        with_hint(button_face(ButtonLegend::B), t("Keep"), hint, true),
+        with_hint(button_face(ButtonLegend::X), t("Delete"), hint, false),
     ]
 }
 
 pub fn fetch_choice_legends(ink: [u8; 3]) -> [UndoFace; 2] {
     let hint = Some(ink);
     [
-        with_hint(button_face(ButtonLegend::B), "Cancel", hint, true),
+        with_hint(button_face(ButtonLegend::B), t("Cancel"), hint, true),
         with_hint(
             button_pair(ButtonLegend::Left, ButtonLegend::Right),
-            "Pick",
+            t("Pick"),
             hint,
             false,
         ),
@@ -1491,7 +1503,7 @@ pub fn fetch_choice_legends(ink: [u8; 3]) -> [UndoFace; 2] {
 }
 
 pub fn fetch_legends(ink: [u8; 3]) -> UndoFace {
-    with_hint(button_face(ButtonLegend::B), "Stop", Some(ink), true)
+    with_hint(button_face(ButtonLegend::B), t("Stop"), Some(ink), true)
 }
 
 fn small_button(which: ButtonLegend) -> UndoFace {
@@ -1506,7 +1518,7 @@ fn small_button(which: ButtonLegend) -> UndoFace {
 }
 
 pub fn print_stop_legend(ink: [u8; 3]) -> UndoFace {
-    with_hint(small_button(ButtonLegend::B), "Stop", Some(ink), true)
+    with_hint(small_button(ButtonLegend::B), t("Stop"), Some(ink), true)
 }
 
 pub fn small_prompt_legends(ink: [u8; 3], no: &str, yes: &str) -> [UndoFace; 2] {
@@ -1517,7 +1529,7 @@ pub fn small_prompt_legends(ink: [u8; 3], no: &str, yes: &str) -> [UndoFace; 2] 
 }
 
 pub fn fetch_skip_legend(ink: [u8; 3]) -> UndoFace {
-    with_hint(button_face(ButtonLegend::X), "Skip", Some(ink), false)
+    with_hint(button_face(ButtonLegend::X), t("Skip"), Some(ink), false)
 }
 
 const PRINT_STOP_BUTTON: u32 = 24;

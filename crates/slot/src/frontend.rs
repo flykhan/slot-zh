@@ -758,7 +758,7 @@ impl Frontend {
             help.w,
             help.h,
         );
-        let title = title_face(slot_ui::GUIDE_HELP_TITLE);
+        let title = title_face(slot_ui::t(slot_ui::GUIDE_HELP_TITLE));
         let title = compositor.create_texture(title.w, title.h, &title.rgba);
         self.session.app_mut().set_guide_help_face(help, title);
         let tick = slot_ui::tick_cap_face();
@@ -773,7 +773,7 @@ impl Frontend {
                 .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
         });
         self.session.app_mut().set_clock_legend_faces(clock_legends);
-        let title = menu_face("Set the clock");
+        let title = menu_face(slot_ui::t("Set the clock"));
         let tex = compositor.create_texture(title.w, title.h, &title.rgba);
         self.session
             .app_mut()
@@ -1322,6 +1322,13 @@ impl Frontend {
         );
         sync_quick_nickname(self.session.app_mut(), compositor, &mut self.quick_nickname);
         sync_invite(self.session.app_mut(), compositor, &mut self.invite);
+        if self.session.app_mut().take_text_dirty() {
+            // Language changed: every face with a word baked into it is stale.
+            // Rebuild them in place so the switch lands on the next frame.
+            self.networks = Default::default();
+            let faces = UiFaces::build();
+            self.place_ui_faces(compositor, faces);
+        }
         self.networks.sync(self.session.app_mut(), compositor);
         sync_quick_palette(self.session.app_mut(), compositor, &mut self.quick_palette);
         sync_wallpaper(self.session.app_mut(), compositor, &mut self.wallpaper);
@@ -1475,7 +1482,7 @@ impl Frontend {
         }
         let faces = &mut self.rebuild_faces;
         let title = *faces.title.get_or_insert_with(|| {
-            let f = rebuild_title_face("Caching New Labels");
+            let f = rebuild_title_face(slot_ui::t("Caching New Labels"));
             (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h)
         });
         let done = rebuild.done();
@@ -1703,9 +1710,9 @@ impl UiFaces {
                 .iter()
                 .map(|c| {
                     menu_face(match c {
-                        PowerChoice::Restart => "Restarting",
-                        PowerChoice::PowerOff => "Powering Down",
-                        PowerChoice::Repair => "Repairing SD Card",
+                        PowerChoice::Restart => slot_ui::t("Restarting"),
+                        PowerChoice::PowerOff => slot_ui::t("Powering Down"),
+                        PowerChoice::Repair => slot_ui::t("Repairing SD Card"),
                     })
                 })
                 .collect(),
@@ -1721,8 +1728,10 @@ impl UiFaces {
             quick_legend: quick_legend_faces(footer_ink(false)),
             quick_legend_light: quick_legend_faces(footer_ink(true)),
             descriptions: [
-                quick_description_face(&["Supports single button and MENU+button."]),
-                quick_description_face(&["Supports single button and two button chords."]),
+                quick_description_face(&[slot_ui::t("Supports single button and MENU+button.")]),
+                quick_description_face(&[slot_ui::t(
+                    "Supports single button and two button chords.",
+                )]),
             ],
             sockets: slot_store::Core::ALL
                 .iter()
@@ -1746,7 +1755,7 @@ impl UiFaces {
             core_legend: core_button_legends(footer_ink(false)),
             core_legend_light: core_button_legends(footer_ink(true)),
             link_roles: LinkRow::ALL.iter().map(|r| menu_face(r.text())).collect(),
-            linked: menu_face("Linked"),
+            linked: menu_face(slot_ui::t("Linked")),
             link_legend: link_legend_faces(footer_ink(false)),
             link_legend_light: link_legend_faces(footer_ink(true)),
             link_steps: LinkStep::ALL.iter().map(|s| menu_face(s.line())).collect(),
@@ -1770,8 +1779,8 @@ impl UiFaces {
             repair: {
                 let [not_now, repair] = repair_legends(footer_ink(false));
                 vec![
-                    menu_face("Repair the SD card?"),
-                    menu_detail_face("slot restarts when it is done."),
+                    menu_face(slot_ui::t("Repair the SD card?")),
+                    menu_detail_face(slot_ui::t("slot restarts when it is done.")),
                     not_now,
                     repair,
                 ]
@@ -1779,19 +1788,23 @@ impl UiFaces {
             delete: {
                 let [keep, delete] = delete_legends(footer_ink(false));
                 vec![
-                    menu_face("Delete this save state?"),
-                    menu_detail_face("It cannot be brought back."),
+                    menu_face(slot_ui::t("Delete this save state?")),
+                    menu_detail_face(slot_ui::t("It cannot be brought back.")),
                     keep,
                     delete,
                 ]
             },
             kid: {
-                let [cancel, on] = prompt_legends(footer_ink(false), "Cancel", "Turn On");
+                let [cancel, on] = prompt_legends(
+                    footer_ink(false),
+                    slot_ui::t("Cancel"),
+                    slot_ui::t("Turn On"),
+                );
                 vec![
-                    menu_face("Turn on Kid Mode?"),
-                    menu_detail_face("Settings and editing lock."),
-                    menu_detail_face("To unlock, hold START, SELECT, L2 and R2"),
-                    menu_detail_face("while turning on."),
+                    menu_face(slot_ui::t("Turn on Kid Mode?")),
+                    menu_detail_face(slot_ui::t("Settings and editing lock.")),
+                    menu_detail_face(slot_ui::t("To unlock, hold START, SELECT, L2 and R2")),
+                    menu_detail_face(slot_ui::t("while turning on.")),
                     cancel,
                     on,
                 ]
@@ -1799,8 +1812,8 @@ impl UiFaces {
             delete_shot: {
                 let [keep, delete] = delete_legends(footer_ink(false));
                 vec![
-                    menu_face("Delete this screenshot?"),
-                    menu_detail_face("It cannot be brought back."),
+                    menu_face(slot_ui::t("Delete this screenshot?")),
+                    menu_detail_face(slot_ui::t("It cannot be brought back.")),
                     keep,
                     delete,
                 ]
@@ -1808,12 +1821,12 @@ impl UiFaces {
             reset: {
                 let [cancel, reset] = prompt_legends(footer_ink(false), "Cancel", "Reset");
                 vec![
-                    menu_face("Reset all controls?"),
-                    menu_detail_face("Every button goes back to its default."),
-                    menu_face("Reset all shortcuts?"),
-                    menu_detail_face("Every shortcut goes back to its default."),
-                    menu_face("Reset all shelf keys?"),
-                    menu_detail_face("Every shelf key goes back to its default."),
+                    menu_face(slot_ui::t("Reset all controls?")),
+                    menu_detail_face(slot_ui::t("Every button goes back to its default.")),
+                    menu_face(slot_ui::t("Reset all shortcuts?")),
+                    menu_detail_face(slot_ui::t("Every shortcut goes back to its default.")),
+                    menu_face(slot_ui::t("Reset all shelf keys?")),
+                    menu_detail_face(slot_ui::t("Every shelf key goes back to its default.")),
                     cancel,
                     reset,
                 ]

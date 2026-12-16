@@ -33,6 +33,9 @@ pub struct Placed {
     pub glyph: u16,
     pub x: f32,
     pub y: f32,
+    /// Set when the handwriting face has no glyph for the character, so the
+    /// CJK fallback face draws it instead. `glyph` is 0 in that case.
+    pub ch: Option<char>,
 }
 
 pub struct Written {
@@ -209,21 +212,38 @@ impl Hand {
                 let all = self.alternates.get(&shaped)?;
                 Some(all[p[at].1 % all.len()])
             });
-            let (glyph, advance) = match pick {
-                Some(g) if g != shaped => (
-                    g,
-                    self.face
-                        .glyph_hor_advance(GlyphId(g))
-                        .map_or(pos.x_advance, |a| a as i32),
-                ),
-                _ => (shaped, pos.x_advance),
+            // A glyph id of 0 means the handwriting face has no glyph for this
+            // character (a Chinese ROM title, say). Draw it from the CJK
+            // fallback face and measure it with that face's advances, so the
+            // title is neither tofu nor mis-spaced.
+            let missing = match shaped {
+                0 => text
+                    .get(info.cluster as usize..)
+                    .and_then(|rest| rest.chars().next()),
+                _ => None,
+            };
+            let (glyph, step, ch) = match missing {
+                Some(ch) => (0, crate::font::advance(ch, px), Some(ch)),
+                None => {
+                    let (glyph, advance) = match pick {
+                        Some(g) if g != shaped => (
+                            g,
+                            self.face
+                                .glyph_hor_advance(GlyphId(g))
+                                .map_or(pos.x_advance, |a| a as i32),
+                        ),
+                        _ => (shaped, pos.x_advance),
+                    };
+                    (glyph, advance as f32 * scale, None)
+                }
             };
             placed.push(Placed {
                 glyph,
                 x: pen + pos.x_offset as f32 * scale,
                 y: pos.y_offset as f32 * scale,
+                ch,
             });
-            pen += advance as f32 * scale;
+            pen += step;
         }
         (placed, pen)
     }
@@ -249,7 +269,10 @@ impl Hand {
             let (placed, width) = self.shape(line, px);
             let left = (dst_w as f32 - width) / 2.0;
             for g in placed {
-                let (m, cov) = self.raster.rasterize_indexed(g.glyph, px);
+                let (m, cov) = match g.ch {
+                    Some(ch) => crate::font::rasterize(ch, px),
+                    None => crate::font::rasterize_index(&self.raster, g.glyph, px),
+                };
                 stamp(
                     &mut out,
                     dst_w,
@@ -368,7 +391,10 @@ impl Hand {
                 let gx = left + g.x;
                 let lift = (gx - mid) * slope;
                 let base = baseline - g.y + lift;
-                let (m, cov) = self.raster.rasterize_indexed(g.glyph, px);
+                let (m, cov) = match g.ch {
+                    Some(ch) => crate::font::rasterize(ch, px),
+                    None => crate::font::rasterize_index(&self.raster, g.glyph, px),
+                };
                 stamp(
                     &mut ink,
                     w,

@@ -1,19 +1,18 @@
-use std::sync::OnceLock;
+use fontdue::Font;
 
-use fontdue::{Font, FontSettings};
+use crate::font;
 
-const LABEL_TTF: &[u8] = include_bytes!("../assets/label.ttf");
-
+#[derive(Debug, Clone)]
 pub struct Layout {
     pub lines: Vec<String>,
     pub px: f32,
     pub tracking: f32,
 }
 
+/// The interface face. Layout (line height, ascent) comes from this font even
+/// when individual glyphs fall back to the CJK subset; see [`crate::font`].
 pub fn label_font() -> Option<&'static Font> {
-    static FONT: OnceLock<Option<Font>> = OnceLock::new();
-    FONT.get_or_init(|| Font::from_bytes(LABEL_TTF, FontSettings::default()).ok())
-        .as_ref()
+    font::primary()
 }
 
 pub fn fit(
@@ -151,7 +150,7 @@ fn coverage_from(dst_w: u32, dst_h: u32, layout: &Layout, left: Option<f32>) -> 
             (dst_w as f32 - line_width(font, line, layout.px, layout.tracking)) / 2.0
         });
         for ch in line.chars() {
-            let (m, cov) = font.rasterize(ch, layout.px);
+            let (m, cov) = font::rasterize(ch, layout.px);
             stamp(
                 &mut out,
                 dst_w,
@@ -176,11 +175,16 @@ fn block_height(font: &Font, px: f32, lines: usize) -> f32 {
     }
 }
 
-pub fn line_width(font: &Font, line: &str, px: f32, tracking: f32) -> f32 {
+/// Width of one line, measured through the same fallback chain that draws it.
+///
+/// The `font` argument is kept for the call sites that already hold the label
+/// face; measurements always go through [`crate::font`] so that a character
+/// taken from the CJK subset is as wide here as it is on screen.
+pub fn line_width(_font: &Font, line: &str, px: f32, tracking: f32) -> f32 {
     let mut w = 0.0;
     let mut n = 0;
     for ch in line.chars() {
-        w += font.metrics(ch, px).advance_width;
+        w += font::advance(ch, px);
         n += 1;
     }
     w + tracking * (n as f32 - 1.0).max(0.0)
@@ -188,6 +192,34 @@ pub fn line_width(font: &Font, line: &str, px: f32, tracking: f32) -> f32 {
 
 pub(crate) fn tracking_for(px: f32) -> f32 {
     (px * 0.10).round()
+}
+
+/// Characters that should not begin a line (Chinese line-breaking rules).
+const NO_START: &str = "，。、：；！？）》」』】〕〉·…—ー,.!?:;)]}%”’";
+/// Characters that should not end a line.
+const NO_END: &str = "（《「『【〔〈([{“‘";
+
+/// True for characters that may be broken between (Han, kana, CJK punctuation
+/// and full-width forms). Used to decide whether a space-less run needs
+/// per-character wrapping.
+pub fn is_cjk(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x1100..=0x11FF     // Hangul Jamo
+        | 0x2E80..=0x303F   // CJK radicals, punctuation
+        | 0x3040..=0x30FF   // kana
+        | 0x3400..=0x4DBF   // CJK ext A
+        | 0x4E00..=0x9FFF   // CJK unified
+        | 0xAC00..=0xD7AF   // Hangul syllables
+        | 0xF900..=0xFAFF   // compatibility ideographs
+        | 0xFF00..=0xFFEF   // full-width forms
+        | 0x20000..=0x2FA1F // ext B..F
+    )
+}
+
+/// True when the string holds any character that can break without a space.
+pub fn has_cjk(text: &str) -> bool {
+    text.chars().any(is_cjk)
 }
 
 fn wrap(
@@ -201,11 +233,30 @@ fn wrap(
     let mut lines: Vec<String> = Vec::new();
     let mut line = String::new();
     for word in text.split_whitespace() {
-        let parts = if break_words {
+        // A run with no spaces still needs breaking when it is Chinese: the
+        // whole sentence would otherwise count as one unbreakable word.
+        let wide = has_cjk(word);
+        let parts = if break_words || wide {
             break_word(font, word, px, tracking, max_w)
         } else {
             vec![word.to_string()]
         };
+        if wide {
+            for (i, part) in parts.into_iter().enumerate() {
+                if i == 0 && !line.is_empty() {
+                    let joined = format!("{line} {part}");
+                    if line_width(font, &joined, px, tracking) <= max_w {
+                        line = joined;
+                        continue;
+                    }
+                    lines.push(std::mem::take(&mut line));
+                } else if !line.is_empty() {
+                    lines.push(std::mem::take(&mut line));
+                }
+                line = part;
+            }
+            continue;
+        }
         for part in parts {
             let joined = if line.is_empty() {
                 part.clone()
@@ -230,18 +281,29 @@ fn break_word(font: &Font, word: &str, px: f32, tracking: f32, max_w: f32) -> Ve
     if line_width(font, word, px, tracking) <= max_w {
         return vec![word.to_string()];
     }
+    let chars: Vec<char> = word.chars().collect();
+    let advances: Vec<f32> = chars.iter().map(|&ch| font::advance(ch, px)).collect();
+    let width = |from: usize, to: usize| -> f32 {
+        advances[from..to].iter().sum::<f32>() + tracking * ((to - from) as f32 - 1.0).max(0.0)
+    };
     let mut parts = Vec::new();
-    let mut part = String::new();
-    for ch in word.chars() {
-        part.push(ch);
-        if line_width(font, &part, px, tracking) > max_w && part.chars().count() > 1 {
-            part.pop();
-            parts.push(std::mem::take(&mut part));
-            part.push(ch);
+    let mut start = 0;
+    while start < chars.len() {
+        let mut end = start + 1;
+        while end < chars.len() && width(start, end + 1) <= max_w {
+            end += 1;
         }
-    }
-    if !part.is_empty() {
-        parts.push(part);
+        // 禁则处理：行首不能是逗号句号，把它前面一个字一起带到下一行，
+        // 这样标点就不会孤零零地挂在行首，同时也不会为了塞下它而超出 max_w。
+        while end < chars.len() && end > start + 1 && NO_START.contains(chars[end]) {
+            end -= 1;
+        }
+        // 行尾不能是左括号，把它推到下一行。
+        while end > start + 1 && NO_END.contains(chars[end - 1]) {
+            end -= 1;
+        }
+        parts.push(chars[start..end].iter().collect());
+        start = end;
     }
     parts
 }
@@ -271,4 +333,91 @@ fn blend(px: &mut [u8], a: u32, colour: [u8; 3]) {
         px[c] = ((colour[c] as u32 * a + px[c] as u32 * under + out / 2) / out) as u8;
     }
     px[3] = out as u8;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn label() -> &'static Font {
+        font::primary().expect("label.ttf loads")
+    }
+
+    /// Chinese has no spaces, so a 12+ character label used to be one
+    /// unbreakable word and ran straight off the panel. Every wrapped line has
+    /// to stay inside the box at both panel widths.
+    #[test]
+    fn chinese_wraps_inside_the_box() {
+        let text = "开机自动继续并保存上次的进度到 SD 卡里";
+        // 640x480 and 720x480 panels, with the menu's own side margins.
+        for max_w in [640.0f32 - 2.0 * 32.0, 720.0 - 2.0 * 32.0, 220.0] {
+            let layout = fit_box(label(), text, max_w, 480.0, 4, 20.0, 12.0);
+            if max_w < 300.0 {
+                assert!(layout.lines.len() > 1, "should have wrapped: {layout:?}");
+            }
+            for line in &layout.lines {
+                let w = line_width(label(), line, layout.px, layout.tracking);
+                assert!(
+                    w <= max_w,
+                    "{line:?} is {w} wide, over the {max_w} box at px {}",
+                    layout.px
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn chinese_label_fits_one_line_in_the_menu() {
+        let label = label();
+        let layout = fit(label, "开机自动继续", 400.0, 1, 30.0, 18.0);
+        assert_eq!(layout.lines.len(), 1);
+        assert!(line_width(label, &layout.lines[0], layout.px, layout.tracking) <= 400.0);
+    }
+
+    /// No line may start with a comma or full stop if it can be avoided.
+    #[test]
+    fn punctuation_does_not_start_a_line() {
+        let text = "这是一段很长的中文说明文字，用来检查标点符号不会跑到下一行的开头。";
+        let layout = fit_box(label(), text, 200.0, 480.0, 6, 20.0, 12.0);
+        for line in &layout.lines {
+            let first = line.chars().next().unwrap();
+            assert!(!NO_START.contains(first), "{line:?} starts with {first:?}");
+        }
+    }
+
+    /// Prints the numbers used in ZH-NOTES.md: a 13 character Chinese label
+    /// inside the 640x480 and 720x480 panels at the menu's own type size.
+    #[test]
+    fn chinese_label_metrics_are_reported() {
+        let text = "插卡后自动继续上次的游戏进度";
+        for panel in [640.0f32, 720.0, 264.0] {
+            let max_w = panel - 2.0 * 32.0;
+            let layout = fit_box(label(), text, max_w, 480.0, 2, 20.0, 12.0);
+            let widest = layout
+                .lines
+                .iter()
+                .map(|l| line_width(label(), l, layout.px, layout.tracking))
+                .fold(0.0, f32::max);
+            eprintln!(
+                "panel {panel}x480: px={} lines={} widest={widest:.1} max_w={max_w:.1} lines={:?}",
+                layout.px,
+                layout.lines.len(),
+                layout.lines
+            );
+            assert!(widest <= max_w);
+        }
+    }
+
+    #[test]
+    fn latin_still_wraps_on_spaces() {
+        let layout = fit_box(label(), "Fast Forward Sound", 120.0, 480.0, 3, 20.0, 12.0);
+        assert!(layout.lines.len() >= 2, "{layout:?}");
+        // No character breaking: every line is made of whole words.
+        for line in &layout.lines {
+            assert!(
+                "FAST FORWARD SOUND".contains(line.as_str()),
+                "{line:?} is not whole words"
+            );
+        }
+    }
 }

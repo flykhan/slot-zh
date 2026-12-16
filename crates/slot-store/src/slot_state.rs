@@ -319,6 +319,42 @@ pub enum Scale {
     FullScreen,
 }
 
+/// Which language the interface is drawn in. Persisted as `language=zh` / `language=en`.
+///
+/// The default is Chinese: this build is a Chinese localisation of slot.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
+pub enum Language {
+    #[default]
+    Zh,
+    En,
+}
+
+impl Language {
+    pub const ALL: [Language; 2] = [Language::Zh, Language::En];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Language::Zh => "zh",
+            Language::En => "en",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Language> {
+        match value.trim() {
+            "zh" | "zh-cn" | "chinese" => Some(Language::Zh),
+            "en" | "english" => Some(Language::En),
+            _ => None,
+        }
+    }
+
+    pub fn other(self) -> Language {
+        match self {
+            Language::Zh => Language::En,
+            Language::En => Language::Zh,
+        }
+    }
+}
+
 pub fn bezel_scale(name: &str) -> Option<Scale> {
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     let stem = stem.to_ascii_lowercase();
@@ -498,6 +534,7 @@ pub struct SlotState {
     pub gba_video: bool,
     pub kid_mode: KidMode,
     pub kid_shelf: String,
+    pub language: Language,
 }
 
 impl SlotState {
@@ -687,6 +724,7 @@ impl Default for SlotState {
             gba_video: false,
             kid_mode: KidMode::Off,
             kid_shelf: KID_SHELF_ALL.to_string(),
+            language: Language::Zh,
         }
     }
 }
@@ -844,6 +882,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
         s.collection.as_deref().unwrap_or("")
     ));
     text.push_str(&format!("gba_video={}\n", s.gba_video as u8));
+    text.push_str(&format!("language={}\n", s.language.key()));
     atomic_write(&state_path(root), text.as_bytes())?;
     write_list(root, RECENTS_FILE, &s.recents)?;
     write_list(root, FAVORITES_FILE, &s.favorites)
@@ -926,6 +965,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut kid_shelf = None;
     let mut collection = None;
     let mut gba_video = None;
+    let mut language = None;
     for line in text.lines().filter(|l| !l.is_empty()) {
         let Some((key, value)) = line.split_once('=') else {
             continue;
@@ -996,6 +1036,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "kid_shelf" => kid_shelf = Some(value.to_string()).filter(|v| !v.is_empty()),
             "collection" => collection = Some(value.to_string()).filter(|v| !v.is_empty()),
             "gba_video" => gba_video = flag(value),
+            "language" => language = Language::parse(value),
             "shader_gb" => shader_gb = Shader::parse(value).filter(|s| Shader::GB.contains(s)),
             "shader_gbc" => shader_gbc = Shader::parse(value).filter(|s| Shader::GB.contains(s)),
             _ => {}
@@ -1081,6 +1122,7 @@ fn parse(text: &str) -> Option<SlotState> {
         kid_shelf: kid_shelf.unwrap_or_else(|| KID_SHELF_ALL.to_string()),
         collection,
         gba_video: gba_video.unwrap_or(false),
+        language: language.unwrap_or(fallback.language),
     })
 }
 

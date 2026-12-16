@@ -94,10 +94,10 @@ fn the_rows_read_as_a_date_a_time_a_city_and_the_clock() {
     assert_eq!(c.value_text(ClockRow::Time), "2:05 PM");
     assert_eq!(c.value_text(ClockRow::Zone), "New York");
     assert_eq!(c.offset_text(), "UTC-04:00");
-    assert_eq!(c.value_text(ClockRow::Clock), "12-Hour");
+    assert_eq!(c.value_text(ClockRow::Clock), slot_ui::t("12-Hour"));
     let c = ClockPicker::new(at("2026-10-27_18-05-00"), city("New York"), true);
     assert_eq!(c.value_text(ClockRow::Time), "14:05");
-    assert_eq!(c.value_text(ClockRow::Clock), "24-Hour");
+    assert_eq!(c.value_text(ClockRow::Clock), slot_ui::t("24-Hour"));
 }
 
 #[test]
@@ -520,7 +520,7 @@ fn network_time_sits_on_top_when_offered() {
     let p = ClockPicker::new(1_700_000_000, Zone::default(), true).with_network_time(Some(false));
     assert_eq!(p.rows(), &ClockRow::ALL);
     assert_eq!(p.row(), ClockRow::NetworkTime);
-    assert_eq!(p.value_text(ClockRow::NetworkTime), "Off");
+    assert_eq!(p.value_text(ClockRow::NetworkTime), slot_ui::t("Off"));
 }
 
 #[test]
@@ -529,7 +529,7 @@ fn turning_network_time_on_hides_the_date_and_the_time() {
         ClockPicker::new(1_700_000_000, Zone::default(), true).with_network_time(Some(false));
     p.a();
     assert_eq!(p.network_time(), Some(true));
-    assert_eq!(p.value_text(ClockRow::NetworkTime), "On");
+    assert_eq!(p.value_text(ClockRow::NetworkTime), slot_ui::t("On"));
     assert_eq!(
         p.rows(),
         &[ClockRow::NetworkTime, ClockRow::Zone, ClockRow::Clock]
@@ -550,7 +550,10 @@ fn left_and_right_flip_network_time_too() {
 
 #[test]
 fn the_network_row_is_called_set_automatically() {
-    assert_eq!(ClockRow::NetworkTime.label(), "Set Automatically");
+    assert_eq!(
+        ClockRow::NetworkTime.label(),
+        slot_ui::t("Set Automatically")
+    );
 }
 
 fn libc_offset_min(utc: i64) -> i64 {

@@ -603,8 +603,8 @@ fn tools_sits_between_screen_and_system() {
     let at = |row| QuickRow::MAIN.iter().position(|r| *r == row);
     assert_eq!(at(QuickRow::Network), at(QuickRow::Screen).map(|i| i + 1));
     assert_eq!(at(QuickRow::System), at(QuickRow::Network).map(|i| i + 1));
-    assert_eq!(QuickRow::Network.label(), "Tools");
-    assert_eq!(QuickRow::General.label(), "Shelf");
+    assert_eq!(QuickRow::Network.label(), slot_ui::t("Tools"));
+    assert_eq!(QuickRow::General.label(), slot_ui::t("Shelf"));
     assert_eq!(QuickRow::WIFI, [QuickRow::WifiPower, QuickRow::Networks]);
     assert_eq!(QuickRow::GENERAL.last(), Some(&QuickRow::KidShelf));
     let (_d, mut a, _) = on_carousel();
@@ -631,14 +631,17 @@ fn tools_holds_the_online_tools() {
     assert_eq!(
         QuickRow::NETWORK.map(QuickRow::label),
         [
-            "Gamebit",
+            slot_ui::t("Gamebit"),
             "RomM",
-            "Fetch Missing Art",
+            slot_ui::t("Fetch Missing Art"),
             #[cfg(feature = "nds")]
-            "Fetch Box Art",
+            slot_ui::t("Fetch Box Art"),
         ]
     );
-    assert_eq!(QuickRow::WIFI.map(QuickRow::label), ["Wi-Fi", "Network"]);
+    assert_eq!(
+        QuickRow::WIFI.map(QuickRow::label),
+        ["Wi-Fi", slot_ui::t("Network")]
+    );
     assert!(!QuickRow::GENERAL.contains(&QuickRow::FetchArt));
     assert_eq!(QuickRow::FetchArt.parent(), Some(QuickRow::Network));
     assert_eq!(QuickRow::Wifi.parent(), Some(QuickRow::System));
@@ -647,8 +650,8 @@ fn tools_holds_the_online_tools() {
     let (_d, mut a, _) = on_carousel();
     common::connect(&mut a);
     for row in QuickRow::NETWORK {
-        let shown =
-            (row != QuickRow::Romm || cfg!(feature = "romm")) && row.label() != "Fetch Box Art";
+        let shown = (row != QuickRow::Romm || cfg!(feature = "romm"))
+            && row.label() != slot_ui::t("Fetch Box Art");
         assert_eq!(!a.hidden_rows().contains(&row), shown, "{row:?}");
     }
 }

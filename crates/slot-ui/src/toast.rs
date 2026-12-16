@@ -2,6 +2,7 @@ use slot_gfx::Canvas;
 use slot_store::GbColors;
 
 use crate::hud::{HUD_INK, PLATE_H};
+use crate::i18n::{sentence, t};
 use crate::icon::{haloed, haloed_with, icon_coverage, Icon, HALO_PX, WARNING_INK};
 use crate::text;
 use crate::{CartFace, QuickRow};
@@ -126,9 +127,9 @@ impl Toast {
 
     pub fn detail(self) -> Option<&'static str> {
         match self {
-            Toast::CardUnwritable => Some("Progress is not being saved"),
-            Toast::CardRepair => Some("Press SELECT + START to repair"),
-            Toast::CardRepairCharge => Some("Charge the battery to repair"),
+            Toast::CardUnwritable => Some(t("Progress is not being saved")),
+            Toast::CardRepair => Some(t("Press SELECT + START to repair")),
+            Toast::CardRepairCharge => Some(t("Charge the battery to repair")),
             _ => None,
         }
     }
@@ -136,46 +137,46 @@ impl Toast {
     pub fn text(self) -> String {
         match self {
             Toast::Duplicate(row) if row.game_button().is_some() => {
-                format!("Same as Console {}", row.label())
+                sentence("Same as Console {}", row.label())
             }
-            Toast::Duplicate(row) => format!("Same as {}", row.label()),
+            Toast::Duplicate(row) => sentence("Same as {}", row.label()),
             other => other.fixed_text().to_string(),
         }
     }
 
     fn fixed_text(self) -> &'static str {
         match self {
-            Toast::StateSaved => "State Saved",
-            Toast::StateLoaded => "State Loaded",
-            Toast::GameReset => "Game Reset",
-            Toast::ShotCaptured => "Screenshot Captured",
-            Toast::ShotFailed => "Screenshot Failed",
-            Toast::NeedsGpsp => "Please switch to gpSP",
-            Toast::NeedsMgba => "Please switch to mGBA",
-            Toast::NoLink => "No link support",
-            Toast::NoWifi => "This device has no Wi-Fi",
-            Toast::LinkEnded => "Link ended",
-            Toast::PeerEnded => "Your friend unplugged",
-            Toast::BiosMismatch => "BIOS does not match",
-            Toast::ColourOn => "Correction On",
-            Toast::ColourOff => "Correction Off",
-            Toast::ShaderOff => "Shader: Off",
-            Toast::ShaderLcd3x => "Shader: LCD",
-            Toast::ShaderGrid => "Shader: Grid",
-            Toast::ShaderDot => "Shader: Dot",
-            Toast::ShaderSimpletex => "Shader: Simpletex",
-            Toast::ShaderShimmerless => "Shader: Shimmerless",
-            Toast::CardUnwritable => "Can't write to SD card",
-            Toast::CardRepair | Toast::CardRepairCharge => "Can't write to SD card",
-            Toast::CardRepaired => "SD card repaired",
-            Toast::CardRepairFailed => "Card repair failed",
-            Toast::Forgotten => "Network forgotten",
-            Toast::Collection => "Collection",
-            Toast::KidUnlocked => "Kid Mode is off until restart",
-            Toast::TintOff => "Wallpaper Tint: Off",
-            Toast::TintLow => "Wallpaper Tint: 25%",
-            Toast::TintMedium => "Wallpaper Tint: 45%",
-            Toast::TintHigh => "Wallpaper Tint: 65%",
+            Toast::StateSaved => t("State Saved"),
+            Toast::StateLoaded => t("State Loaded"),
+            Toast::GameReset => t("Game Reset"),
+            Toast::ShotCaptured => t("Screenshot Captured"),
+            Toast::ShotFailed => t("Screenshot Failed"),
+            Toast::NeedsGpsp => t("Please switch to gpSP"),
+            Toast::NeedsMgba => t("Please switch to mGBA"),
+            Toast::NoLink => t("No link support"),
+            Toast::NoWifi => t("This device has no Wi-Fi"),
+            Toast::LinkEnded => t("Link ended"),
+            Toast::PeerEnded => t("Your friend unplugged"),
+            Toast::BiosMismatch => t("BIOS does not match"),
+            Toast::ColourOn => t("Correction On"),
+            Toast::ColourOff => t("Correction Off"),
+            Toast::ShaderOff => t("Shader: Off"),
+            Toast::ShaderLcd3x => t("Shader: LCD"),
+            Toast::ShaderGrid => t("Shader: Grid"),
+            Toast::ShaderDot => t("Shader: Dot"),
+            Toast::ShaderSimpletex => t("Shader: Simpletex"),
+            Toast::ShaderShimmerless => t("Shader: Shimmerless"),
+            Toast::CardUnwritable => t("Can't write to SD card"),
+            Toast::CardRepair | Toast::CardRepairCharge => t("Can't write to SD card"),
+            Toast::CardRepaired => t("SD card repaired"),
+            Toast::CardRepairFailed => t("Card repair failed"),
+            Toast::Forgotten => t("Network forgotten"),
+            Toast::Collection => t("Collection"),
+            Toast::KidUnlocked => t("Kid Mode is off until restart"),
+            Toast::TintOff => t("Wallpaper Tint: Off"),
+            Toast::TintLow => t("Wallpaper Tint: 25%"),
+            Toast::TintMedium => t("Wallpaper Tint: 45%"),
+            Toast::TintHigh => t("Wallpaper Tint: 65%"),
             Toast::Palette(p) => p.label(),
             Toast::Duplicate(_) => "",
         }

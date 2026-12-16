@@ -1,4 +1,22 @@
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use slot_store::{parse_stamp, Zone, FF_SPEEDS};
+
+/// The interface language is process-wide (faces are built on a worker
+/// thread), so tests that assert copy hold this lock and set it explicitly.
+static LANG: Mutex<()> = Mutex::new(());
+
+fn english() -> MutexGuard<'static, ()> {
+    let guard = LANG.lock().unwrap_or_else(PoisonError::into_inner);
+    slot_ui::set_language(slot_ui::Language::En);
+    guard
+}
+
+fn chinese() -> MutexGuard<'static, ()> {
+    let guard = LANG.lock().unwrap_or_else(PoisonError::into_inner);
+    slot_ui::set_language(slot_ui::Language::Zh);
+    guard
+}
 use slot_ui::{
     date_time_text, quick_label_face, quick_value_face, ClockPicker, ClockRow, QuickRow,
     QuickValue, UndoFace, MENU_PAD,
@@ -80,6 +98,7 @@ fn the_fast_forward_row_offers_off_a_slow_speed_and_the_four_ceilings() {
 
 #[test]
 fn the_rows_run_in_the_order_the_user_chose() {
+    let _en = english();
     assert_eq!(
         QuickRow::MAIN.map(QuickRow::label),
         ["Shelf", "Gameplay", "Controls", "Screen", "Tools", "System"]
@@ -103,6 +122,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Wi-Fi",
             "Date & Time",
             "Nickname",
+            "Language",
             "Lid Power Off",
             "Battery Display",
             "Check for Updates",
@@ -264,6 +284,7 @@ fn a_hidden_row_is_stepped_over_and_takes_no_place() {
 
 #[test]
 fn the_values_read_as_the_menu_prints_them() {
+    let _en = english();
     assert_eq!(
         QuickValue::ALL.map(QuickValue::text),
         [
@@ -324,10 +345,28 @@ fn the_values_read_as_the_menu_prints_them() {
             "Both",
             "Icon",
             "Percentage",
+            // A language picker names each language in its own script.
+            "中文",
+            "English",
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);
     assert_eq!(QuickValue::flag(false), QuickValue::Off);
+}
+
+#[test]
+fn the_same_menu_reads_in_chinese() {
+    let _zh = chinese();
+    assert_eq!(
+        QuickRow::MAIN.map(QuickRow::label),
+        ["书架", "游戏", "按键", "屏幕", "工具", "系统"]
+    );
+    assert_eq!(QuickRow::Wallpaper.label(), "壁纸");
+    assert_eq!(QuickRow::ResumePowerOn.label(), "开机自动继续");
+    assert_eq!(QuickRow::Language.label(), "语言");
+    assert_eq!(QuickValue::On.text(), "开");
+    assert_eq!(QuickValue::Off.text(), "关");
+    assert_eq!(QuickValue::Min15.text(), "15 分钟");
 }
 
 #[test]
@@ -399,6 +438,7 @@ fn a_label_is_grey_until_its_row_is_in_hand() {
 
 #[test]
 fn the_in_game_pages_hold_their_rows_in_order() {
+    let _en = english();
     assert_eq!(
         QuickRow::PLAY,
         [
@@ -472,6 +512,7 @@ fn in_game_pages_climb_back_through_settings() {
 
 #[test]
 fn in_game_rows_read_as_the_menu_shows_them() {
+    let _en = english();
     let labels = [
         (QuickRow::Resume, "Resume"),
         (QuickRow::States, "States"),
@@ -682,6 +723,7 @@ fn show_titles_sits_under_recents_on_the_general_page() {
 
 #[test]
 fn the_battery_display_sits_above_check_for_updates_on_the_system_page() {
+    let _en = english();
     let at = |r: QuickRow| QuickRow::SYSTEM.iter().position(|g| *g == r);
     assert_eq!(
         at(QuickRow::CheckUpdates),
@@ -698,6 +740,7 @@ fn the_battery_display_sits_above_check_for_updates_on_the_system_page() {
 
 #[test]
 fn system_holds_wifi_the_clock_lid_power_off_updates_and_about() {
+    let _en = english();
     assert_eq!(QuickRow::MAIN.last(), Some(&QuickRow::System));
     assert!(!QuickRow::MAIN.contains(&QuickRow::About));
     assert_eq!(QuickRow::System.child(), Some(QuickRow::Wifi));
@@ -710,7 +753,14 @@ fn system_holds_wifi_the_clock_lid_power_off_updates_and_about() {
         at(QuickRow::Nickname),
         at(QuickRow::DateTime).map(|i| i + 1)
     );
+    assert_eq!(
+        at(QuickRow::Language),
+        at(QuickRow::Nickname).map(|i| i + 1)
+    );
+    // Language is a plain toggle, so `About` stays the last row that opens a
+    // page: the menu's "Up from the top row opens About" shortcut relies on it.
     assert_eq!(QuickRow::SYSTEM.last(), Some(&QuickRow::About));
+    assert!(!QuickRow::Language.opens());
     assert_eq!(QuickRow::Nickname.parent(), Some(QuickRow::System));
     assert!(!QuickRow::NETWORK.contains(&QuickRow::Nickname));
     assert_eq!(QuickRow::WifiPower.parent(), Some(QuickRow::Wifi));
@@ -736,6 +786,7 @@ fn fetch_legends_are_built_like_the_other_prompts() {
 
 #[test]
 fn fetch_art_sits_below_romm_on_the_tools_page() {
+    let _en = english();
     assert!(!slot_ui::QuickRow::NETWORK.contains(&slot_ui::QuickRow::CheckUpdates));
     assert_eq!(slot_ui::QuickRow::NETWORK[2], slot_ui::QuickRow::FetchArt);
     assert_eq!(slot_ui::QuickRow::FetchArt.label(), "Fetch Missing Art");
@@ -804,6 +855,7 @@ fn the_romm_page_holds_both_sets_in_row_order() {
 
 #[test]
 fn collections_sits_after_shelf_in_controls() {
+    let _en = english();
     assert_eq!(
         QuickRow::CONTROL_PAGES,
         [
@@ -826,6 +878,7 @@ fn collections_sits_after_shelf_in_controls() {
 
 #[test]
 fn the_collections_page_lists_previous_and_next() {
+    let _en = english();
     let labels: Vec<&str> = QuickRow::COLLECTION_KEYS
         .iter()
         .map(|r| r.label())

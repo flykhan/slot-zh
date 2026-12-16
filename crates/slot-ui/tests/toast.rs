@@ -1,17 +1,33 @@
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use slot_store::{GbColors, GbPalette};
+
 use slot_ui::{
     toast_face, toast_face_text, toast_rect, Canvas, Draw, Hud, HudKind, Icon, QuickRow, TexId,
     Toast, ALARM_BAND_H, OUT_H, OUT_W, PLATE_H,
 };
 
+/// These tests pin the English copy and the sizes it sets, so they take the
+/// process-wide language lock and ask for English explicitly. The Chinese copy
+/// is checked in `quick_menu.rs` and `i18n.rs`.
+static LANG: Mutex<()> = Mutex::new(());
+
+fn english() -> MutexGuard<'static, ()> {
+    let guard = LANG.lock().unwrap_or_else(PoisonError::into_inner);
+    slot_ui::set_language(slot_ui::Language::En);
+    guard
+}
+
 #[test]
 fn saving_and_loading_say_which_one_happened() {
+    let _en = english();
     assert_eq!(Toast::StateSaved.text(), "State Saved");
     assert_eq!(Toast::StateLoaded.text(), "State Loaded");
 }
 
 #[test]
 fn the_link_shortcut_on_the_wrong_core_says_to_switch() {
+    let _en = english();
     assert_eq!(Toast::NeedsGpsp.text(), "Please switch to gpSP");
     let f = toast_face(Toast::NeedsGpsp);
     assert!(f.rgba.chunks(4).any(|p| p[3] > 0), "the banner is blank");
@@ -19,6 +35,7 @@ fn the_link_shortcut_on_the_wrong_core_says_to_switch() {
 
 #[test]
 fn sunlight_on_gpsp_says_to_switch_to_mgba() {
+    let _en = english();
     assert_eq!(Toast::NeedsMgba.text(), "Please switch to mGBA");
     let f = toast_face(Toast::NeedsMgba);
     assert!(f.rgba.chunks(4).any(|p| p[3] > 0), "the banner is blank");
@@ -26,6 +43,7 @@ fn sunlight_on_gpsp_says_to_switch_to_mgba() {
 
 #[test]
 fn a_cart_gpsp_cannot_link_says_there_is_no_link() {
+    let _en = english();
     assert_eq!(Toast::NoLink.text(), "No link support");
     assert_eq!(Toast::NoWifi.text(), "This device has no Wi-Fi");
     let f = toast_face(Toast::NoLink);
@@ -34,12 +52,14 @@ fn a_cart_gpsp_cannot_link_says_there_is_no_link() {
 
 #[test]
 fn the_link_ending_says_who_ended_it() {
+    let _en = english();
     assert_eq!(Toast::LinkEnded.text(), "Link ended");
     assert_eq!(Toast::PeerEnded.text(), "Your friend unplugged");
 }
 
 #[test]
 fn the_banner_says_what_happened_and_never_what_is_on_screen() {
+    let _en = english();
     let all = Toast::all();
     assert_eq!(
         all[..32],
@@ -107,6 +127,7 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
 
 #[test]
 fn no_toast_is_shrunk_to_fit_its_box() {
+    let _en = english();
     let rows = |t: Toast| {
         let f = toast_face(t);
         let (w, h) = (f.w as usize, f.h as usize);
@@ -137,6 +158,7 @@ fn no_toast_is_shrunk_to_fit_its_box() {
 
 #[test]
 fn a_toast_fades_on_the_same_curve_as_the_bar() {
+    let _en = english();
     let mut h = Hud::new();
     h.toast(Toast::StateSaved, 1_000);
     assert!(h.toast_visible(2_499));
@@ -145,6 +167,7 @@ fn a_toast_fades_on_the_same_curve_as_the_bar() {
 
 #[test]
 fn saying_the_same_thing_twice_re_shows_it_rather_than_stacking() {
+    let _en = english();
     let mut h = Hud::new();
     h.toast(Toast::StateSaved, 1_000);
     h.toast(Toast::StateSaved, 2_400);
@@ -154,6 +177,7 @@ fn saying_the_same_thing_twice_re_shows_it_rather_than_stacking() {
 
 #[test]
 fn a_second_banner_replaces_the_first() {
+    let _en = english();
     let mut h = Hud::new();
     h.toast(Toast::StateSaved, 1_000);
     h.toast(Toast::LinkEnded, 1_100);
@@ -162,12 +186,14 @@ fn a_second_banner_replaces_the_first() {
 
 #[test]
 fn a_toast_is_centred() {
+    let _en = english();
     let (x, _, w, _) = toast_rect(Canvas::FRAMED, Toast::StateSaved);
     assert_eq!(x + w / 2.0, OUT_W as f32 / 2.0);
 }
 
 #[test]
 fn a_toast_carries_its_own_halo() {
+    let _en = english();
     let f = toast_face(Toast::StateSaved);
     let dark = f
         .rgba
@@ -178,6 +204,7 @@ fn a_toast_carries_its_own_halo() {
 
 #[test]
 fn a_toast_sits_in_the_plate_band_and_is_backed_by_it() {
+    let _en = english();
     let mut h = Hud::new();
     h.toast(Toast::StateSaved, 0);
     let mut out = Vec::new();
@@ -202,6 +229,7 @@ fn a_toast_sits_in_the_plate_band_and_is_backed_by_it() {
 
 #[test]
 fn a_toast_takes_the_band_from_the_bar() {
+    let _en = english();
     let mut h = Hud::new();
     h.show(HudKind::Volume, 50, false, 0);
     let mut bar_only = Vec::new();
@@ -219,6 +247,7 @@ fn a_toast_takes_the_band_from_the_bar() {
 
 #[test]
 fn a_palette_banner_names_the_palette_without_its_boot_combo() {
+    let _en = english();
     let p = GbPalette::parse("GBC Dark Green →A").unwrap();
     assert_eq!(
         Toast::Palette(GbColors::Palette(p)).text(),
@@ -240,6 +269,7 @@ fn band(h: &Hud, now: u64) -> Option<(f32, f32, [f32; 4])> {
 
 #[test]
 fn the_card_alarm_stays_up_until_it_is_cleared() {
+    let _en = english();
     let mut h = Hud::new();
     h.set_alarm(true, 1_000);
     assert!(
@@ -254,6 +284,7 @@ fn the_card_alarm_stays_up_until_it_is_cleared() {
 
 #[test]
 fn the_card_alarm_is_a_red_band_across_the_middle_that_pulses() {
+    let _en = english();
     let mut h = Hud::new();
     h.set_alarm(true, 0);
     let (y, bh, bright) = band(&h, 0).expect("no alarm band");
@@ -275,6 +306,7 @@ fn the_card_alarm_is_a_red_band_across_the_middle_that_pulses() {
 
 #[test]
 fn a_second_failure_does_not_restart_the_pulse() {
+    let _en = english();
     let mut h = Hud::new();
     h.set_alarm(true, 0);
     h.set_alarm(true, 250);
@@ -285,6 +317,7 @@ fn a_second_failure_does_not_restart_the_pulse() {
 
 #[test]
 fn the_card_alarm_text_is_large_and_inside_its_band() {
+    let _en = english();
     let alarm = toast_face(Toast::CardUnwritable);
     let toast = toast_face(Toast::StateSaved);
     assert!(alarm.h > toast.h && alarm.w > toast.w);
@@ -299,6 +332,7 @@ fn the_card_alarm_text_is_large_and_inside_its_band() {
 
 #[test]
 fn the_card_alarm_is_drawn_over_the_volume_bar() {
+    let _en = english();
     let mut h = Hud::new();
     h.set_alarm(true, 0);
     h.show(HudKind::Volume, 50, false, 1_000);
@@ -319,6 +353,7 @@ fn the_card_alarm_is_drawn_over_the_volume_bar() {
 
 #[test]
 fn the_card_alarm_says_what_failed_and_what_it_costs() {
+    let _en = english();
     assert_eq!(Toast::CardUnwritable.text(), "Can't write to SD card");
     assert_eq!(
         Toast::CardUnwritable.detail(),
@@ -329,6 +364,7 @@ fn the_card_alarm_says_what_failed_and_what_it_costs() {
 
 #[test]
 fn the_card_alarm_inks_both_of_its_lines() {
+    let _en = english();
     let f = toast_face(Toast::CardUnwritable);
     let inked = |rows: std::ops::Range<u32>| {
         rows.into_iter()
@@ -341,6 +377,7 @@ fn the_card_alarm_inks_both_of_its_lines() {
 
 #[test]
 fn a_card_that_can_be_repaired_says_how() {
+    let _en = english();
     assert!(Toast::CardRepair.alarm());
     assert_eq!(Toast::CardRepair.text(), Toast::CardUnwritable.text());
     assert_eq!(
@@ -353,6 +390,7 @@ fn a_card_that_can_be_repaired_says_how() {
 
 #[test]
 fn the_alarm_band_carries_the_banner_it_was_given() {
+    let _en = english();
     let ids: Vec<TexId> = (0..Toast::all().len()).map(TexId::from_raw).collect();
     let alarm_tex = |h: &Hud| {
         let mut out = Vec::new();
@@ -372,6 +410,7 @@ fn the_alarm_band_carries_the_banner_it_was_given() {
 
 #[test]
 fn the_repair_prompt_line_keeps_every_word() {
+    let _en = english();
     let f = slot_ui::menu_detail_face("slot restarts when it is done.");
     let inked: Vec<bool> = (0..f.w as usize)
         .map(|x| (0..f.h as usize).any(|y| f.rgba[(y * f.w as usize + x) * 4 + 3] > 0))
@@ -395,6 +434,7 @@ fn the_repair_prompt_line_keeps_every_word() {
 
 #[test]
 fn a_repair_result_stays_up_longer_than_a_toast() {
+    let _en = english();
     for t in [Toast::CardRepaired, Toast::CardRepairFailed] {
         let mut h = Hud::new();
         h.toast(t, 1_000);
@@ -405,6 +445,7 @@ fn a_repair_result_stays_up_longer_than_a_toast() {
 
 #[test]
 fn the_shot_toast_says_screenshot_captured_beside_a_camera() {
+    let _en = english();
     assert_eq!(Toast::ShotCaptured.text(), "Screenshot Captured");
     assert_eq!(Toast::ShotCaptured.icon(), Some(Icon::Camera));
     let f = toast_face(Toast::ShotCaptured);
@@ -423,6 +464,7 @@ fn the_shot_toast_says_screenshot_captured_beside_a_camera() {
 
 #[test]
 fn a_failed_shot_says_so_beside_the_alert() {
+    let _en = english();
     assert_eq!(Toast::ShotFailed.text(), "Screenshot Failed");
     assert_eq!(Toast::ShotFailed.icon(), Some(Icon::Alert));
 }
@@ -457,12 +499,14 @@ fn ink_bands(f: &slot_ui::CartFace) -> Vec<(u32, u32, u32)> {
 
 #[test]
 fn a_short_toast_stays_on_one_line() {
+    let _en = english();
     let f = toast_face_text(Toast::Collection, "Added 2 to Pokemon");
     assert_eq!(ink_bands(&f).len(), 1, "{:?}", ink_bands(&f));
 }
 
 #[test]
 fn a_long_toast_wraps_onto_two_even_lines_at_full_size() {
+    let _en = english();
     let short = ink_bands(&toast_face(Toast::StateSaved));
     let f = toast_face_text(
         Toast::Collection,
@@ -485,6 +529,7 @@ fn a_long_toast_wraps_onto_two_even_lines_at_full_size() {
 
 #[test]
 fn a_toast_is_set_the_size_of_the_shelf_title() {
+    let _en = english();
     let toast = ink_bands(&toast_face(Toast::StateSaved))[0].1;
     let heading = slot_ui::heading_text_face("State Saved", true);
     let title = ink_bands(&slot_ui::CartFace {
@@ -498,6 +543,7 @@ fn a_toast_is_set_the_size_of_the_shelf_title() {
 
 #[test]
 fn a_two_line_toast_deepens_the_band_to_hold_it() {
+    let _en = english();
     let mut h = Hud::new();
     h.set_toasts((0..Toast::all().len()).map(TexId::from_raw).collect());
     h.toast_saying(
@@ -530,6 +576,7 @@ fn a_two_line_toast_deepens_the_band_to_hold_it() {
 
 #[test]
 fn an_edit_heading_is_set_the_size_of_a_toast() {
+    let _en = english();
     let toast = ink_bands(&toast_face(Toast::StateSaved))[0].1;
     let heading = slot_ui::heading_text_face("State Saved", false);
     let set = ink_bands(&slot_ui::CartFace {
@@ -543,6 +590,7 @@ fn an_edit_heading_is_set_the_size_of_a_toast() {
 
 #[test]
 fn the_kid_mode_unlock_toast_stays_on_one_line() {
+    let _en = english();
     let f = toast_face(Toast::KidUnlocked);
     assert_eq!(ink_bands(&f).len(), 1, "{:?}", ink_bands(&f));
     assert_eq!(Toast::KidUnlocked.text(), "Kid Mode is off until restart");
@@ -550,5 +598,6 @@ fn the_kid_mode_unlock_toast_stays_on_one_line() {
 
 #[test]
 fn the_lcd_shader_toast_says_lcd_on_every_panel() {
+    let _en = english();
     assert_eq!(Toast::ShaderLcd3x.text(), "Shader: LCD");
 }

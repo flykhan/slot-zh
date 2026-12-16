@@ -91,11 +91,11 @@ impl ClockRow {
 
     pub fn label(self) -> &'static str {
         match self {
-            ClockRow::NetworkTime => "Set Automatically",
-            ClockRow::Date => "Date",
-            ClockRow::Time => "Time",
-            ClockRow::Zone => "City",
-            ClockRow::Clock => "Clock",
+            ClockRow::NetworkTime => crate::i18n::t("Set Automatically"),
+            ClockRow::Date => crate::i18n::t("Date"),
+            ClockRow::Time => crate::i18n::t("Time"),
+            ClockRow::Zone => crate::i18n::t("City"),
+            ClockRow::Clock => crate::i18n::t("Clock"),
         }
     }
 }
@@ -335,8 +335,8 @@ impl ClockPicker {
             ClockRow::NetworkTime => vec![(
                 None,
                 match self.network_time {
-                    Some(true) => "On",
-                    _ => "Off",
+                    Some(true) => crate::i18n::t("On"),
+                    _ => crate::i18n::t("Off"),
                 }
                 .into(),
             )],
@@ -367,8 +367,8 @@ impl ClockPicker {
             ClockRow::Clock => vec![(
                 None,
                 match self.clock_24h {
-                    true => "24-Hour",
-                    false => "12-Hour",
+                    true => crate::i18n::t("24-Hour"),
+                    false => crate::i18n::t("12-Hour"),
                 }
                 .into(),
             )],

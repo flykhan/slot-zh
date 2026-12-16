@@ -222,7 +222,7 @@ pub fn badge_face(badge: Badge, px: f32, colour: [u8; 3]) -> CartFace {
         };
     };
     let f = frame(font, px);
-    let (m, cov) = font.rasterize(badge.glyph(), px);
+    let (m, cov) = crate::font::rasterize_in(font, badge.glyph(), px);
     let x0 = m.xmin - f.left;
     let y0 = f.top - (m.ymin + m.height as i32);
     let mut out = vec![0u8; (f.w * f.h) as usize];
@@ -266,7 +266,7 @@ fn raster(icon: Icon, px: f32) -> Option<Arc<Raster>> {
 fn rasterise(icon: Icon, px: f32) -> Option<Raster> {
     let font = symbols_font()?;
     let f = frame(font, px);
-    let (m, cov) = font.rasterize(icon.glyph(), px);
+    let (m, cov) = crate::font::rasterize_in(font, icon.glyph(), px);
     let x0 = m.xmin - f.left;
     let y0 = f.top - (m.ymin + m.height as i32);
 

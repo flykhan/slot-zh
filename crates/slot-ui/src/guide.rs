@@ -511,7 +511,7 @@ pub fn guide_help_face() -> UndoFace {
 pub(crate) fn help_rows_face(rows: Vec<(UndoFace, &str)>) -> UndoFace {
     let rows: Vec<(UndoFace, UndoFace)> = rows
         .into_iter()
-        .map(|(art, label)| (art, quick_text_face(label, MENU_INK)))
+        .map(|(art, label)| (art, quick_text_face(crate::i18n::t(label), MENU_INK)))
         .collect();
     let art_w = rows.iter().map(|(a, _)| a.w).max().unwrap_or(0);
     let label_w = rows.iter().map(|(_, l)| l.w - MENU_PAD).max().unwrap_or(0);
@@ -558,13 +558,14 @@ pub struct GuideGlyphs {
 
 impl GuideGlyphs {
     fn get(&mut self, font: &Font, ch: char, px: f32) -> &(Metrics, Vec<u8>) {
+        // `font` is the mono face; CJK characters come from the subset.
         if self.px != px {
             self.px = px;
             self.cached.clear();
         }
         self.cached
             .entry(ch)
-            .or_insert_with(|| font.rasterize(ch, px))
+            .or_insert_with(|| crate::font::rasterize_in_or_cjk(font, ch, px))
     }
 }
 

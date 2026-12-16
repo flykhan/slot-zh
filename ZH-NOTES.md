@@ -15,9 +15,9 @@
 | --- | --- |
 | `crates/slot-ui/src/font.rs` | 统一的字形入口：先查 `label.ttf`，没有就回落 Noto Sans SC 子集。`rasterize` / `metrics` / `advance` / `glyph` / `has_glyph` / `rasterize_in` / `rasterize_index` / `rasterize_in_or_cjk`。 |
 | `crates/slot-ui/src/i18n.rs` | 轻量 i18n：`t("Settings") -> "设置"`、`sentence("Add {}", n)`、`set_language` / `language`。英文原文即 key，缺失的 key 回落英文（永远不会空白）。 |
-| `crates/slot-ui/assets/NotoSansSC-Subset.ttf` | Noto Sans SC wght=400 子集，**141,100 字节**，836 个字形。 |
+| `crates/slot-ui/assets/NotoSansSC-Subset.ttf` | Noto Sans SC wght=400 子集，**2,207,300 字节**，7,653 个字形（GB2312 全集 + 假名 + 符号）。 |
 | `crates/slot-ui/assets/NotoSansSC-Subset.ttf.OFL.txt` | SIL OFL 1.1 原文 + 来源/子集化说明（照上游 `label.ttf.OFL.txt` 惯例并排）。 |
-| `crates/slot-ui/tests/zh_font.rs` | 豆腐块闸：`QuickRow` / `QuickValue` / `Toast` 里出现的每个字符都必须在两套字体里有字形；另测中文标签能出墨且不超过面板宽。 |
+| `crates/slot-ui/tests/zh_font.rs` | 豆腐块闸：`QuickRow` / `QuickValue` / `Toast` 里出现的每个字符都必须在两套字体里有字形；**另有真实中文 ROM 标题用例**（走 `text::fit` 断行 + 出墨、以及手写体 `Hand::shape/coverage` 的 fallback）；另测中文标签能出墨且不超过面板宽。 |
 
 ### 修改
 
@@ -65,7 +65,8 @@ f = TTFont('NotoSansSC[wght].ttf')
 instantiateVariableFont(f, {'wght': 400}, updateFontNames=True).save('noto-400.ttf')
 PY
 
-# 2) 收集字符集：源码里所有非 ASCII 字符 + ASCII + 常用标点
+# 2) 收集字符集：GB2312 全集 + ASCII/Latin-1 + CJK 标点 + 假名 + 常用符号
+#    （再加上源码里出现的所有非 ASCII 字符，保证界面文案不漏字）
 python3 - <<'PY'
 import pathlib
 chars = set()
@@ -73,22 +74,45 @@ for root in [pathlib.Path('crates'), pathlib.Path('web/src')]:
     for p in root.rglob('*'):
         if p.is_file() and p.suffix.lower() in ('.rs','.ts','.tsx','.css','.html','.json','.md','.toml','.yaml','.yml','.sh'):
             chars.update(c for c in p.read_text(encoding='utf-8') if ord(c) > 0x7e)
-chars.update("，。、：；！？（）《》「」『』【】〔〕〈〉·…—～×÷％＋－＝／＼｜“”‘’")
-chars.update("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
-chars -= {'\n', '\t', '\u3000'}
+# GB2312 全集：按双字节枚举 A1A1..F7FE 再解码
+for hi in range(0xA1, 0xF8):
+    for lo in range(0xA1, 0xFF):
+        try:
+            chars.add(bytes([hi, lo]).decode('gb2312'))
+        except UnicodeDecodeError:
+            pass
+chars.update(chr(c) for c in range(0x20, 0x7F))      # ASCII
+chars.update(chr(c) for c in range(0xA0, 0x100))     # Latin-1
+chars.update(chr(c) for c in range(0x3041, 0x3097))  # hiragana
+chars.update(chr(c) for c in range(0x30A1, 0x3100))  # katakana
+chars.update("★☆♪①②③④⑤℃№←↑→↓■□●○◆◇…—·“”‘’（）《》「」『』【】")
+chars -= {'\n', '\t'}
 pathlib.Path('/tmp/zh-chars.txt').write_text(''.join(sorted(chars)), encoding='utf-8')
 PY
 
 # 3) 子集化
 pyftsubset noto-400.ttf \
   --text-file=/tmp/zh-chars.txt \
-  --unicodes="U+0020-007E,U+00A0-00FF,U+2000-206F,U+3000-303F,U+FF00-FFEF" \
-  --layout-features='' --no-hinting --desubroutinize --drop-tables+=DSIG \
+  --layout-features='' --no-hinting --desubroutinize \
+  --drop-tables+=DSIG,GSUB,GPOS,GDEF,BASE,STAT,vhea,vmtx \
   --output-file=crates/slot-ui/assets/NotoSansSC-Subset.ttf
 ```
 
-- 结果：**141,100 字节**，836 个字形（452 个字符集字符；对比全量 31,036 字形 / 17.7 MB / 实例化后 10.6 MB）。
+- 结果：**2,207,300 字节**，7,653 个字形。
+- 字符集选择：**GB2312 全集**（6763 汉字 + 682 个符号/标点，共 7445 字），再加 ASCII / Latin-1、
+  CJK 标点与全角形式、平假名与片假名（日版卡带标题）、常用符号（★☆♪①②、℃、箭头、几何形状）。
+  理由见下面"为什么不是只做一级字库"。
 - 验证：`cargo test -p slot-ui --lib font::` 断言 `fontdue::Font::from_bytes` 能读、`rasterize('设', 16.0)` 的 coverage 非空且宽高 > 0、advance 在 12~17px 区间；`tests/zh_font.rs` 断言所有界面字符都有字形（没有豆腐块）。
+
+### 为什么是 GB2312 全集而不是一级字库
+
+- 一级字库（3755 字）子集 **1,109,720 字节**；全集（6763 字）**2,207,300 字节**，差 1.1 MB。
+- 这台掌机的 ROM 名是中文的（`口袋妖怪 漆黑的魅影 5.0EX 内置修改器版.gba` 这种），
+  一级字库能覆盖绝大多数，但整合包里混二级字（如「淼」「焱」「璟」）的并不罕见，
+  一旦缺字就是整条标题豆腐块。
+- 二进制代价：+1.1 MB，相对"游戏列表里随机出现豆腐块"完全不值一提（参考版本是 41 MB）。
+- 仍然**不覆盖** GBK/GB18030 独有字（例如「翀」，不在 GB2312 里）。中文 ROM 名里出现这类字的
+  概率远低于二级字；要彻底消灭得做 GBK 子集（约 2 万字 / 数 MB），这轮没做。
 
 ### 改字体后必须重跑子集
 
@@ -180,13 +204,24 @@ crate::i18n::language_name(crate::i18n::Language::Zh)          // 中文
 | --- | --- |
 | Noto Sans SC 变量字体原文件 | 17,772,300 |
 | 实例化到 wght=400 | 10,595,932 |
-| **子集（入库的那个）** | **141,100** |
-| `slot` 二进制（device profile, x86_64 本机） | 18,037,576 |
+| 一级字库（3755 字）子集（未采用） | 1,109,720 |
+| **子集（入库的那个，GB2312 全集）** | **2,207,300** |
+| `slot` 二进制（device profile, x86_64 本机） | 20,106,056 |
 | 同上，未改动的 v1.16.0 基线 | 17,871,592 |
-| **二进制增量** | **+165,984（+0.93%）** |
+| **二进制增量** | **+2,234,464（+12.5%）** |
 
 > 上游 aarch64 CI 产物是 16,991,640 字节；本机只能编 x86_64，所以给了同机同 profile 的
-> 基线差值（+166 KB）作对照——增量基本等于字体本体 141 KB 加少量 Rust 侧代码和元数据。
+> 基线差值作对照——增量基本等于字体本体 2.2 MB 加少量 Rust 侧代码和元数据。
+
+字体加载开销（release，一次性）：
+
+| 项 | 耗时 |
+| --- | --- |
+| `font::cjk()` 首次 `Font::from_bytes`（含建 cmap） | 107 ms |
+| 首个汉字 `rasterize`（冷） | 7.2 ms |
+
+启动时文字贴图在 `slot-ui-faces` 工作线程上构建，这段开销与开机其它工作重叠；运行时切语言
+会同步重建一次，有一次性 ~0.1 s 的顿挫（可接受，且只发生在用户主动改语言时）。
 
 ## 6. 排版验证数据
 
@@ -211,15 +246,21 @@ crate::i18n::language_name(crate::i18n::Language::Zh)          // 中文
 
 1. **web 管理界面仍是英文**（`web/src/i18n/` 只有 en bundle，`web/public/fonts/label.ttf` 没换）。
    本次只做设备端。web 保持英文，所以不存在豆腐块问题；release notes 应写明。
-2. **子集只覆盖当前源码里出现的字符**。用户自己输入的中文（昵称、收藏夹名）、中文 ROM 标题、
-   中文 `.md` 说明书正文，都可能出现子集外的字 → 显示为豆腐块。
-   要彻底解决得换 GB2312 一级字库（3755 字）或全量，体积会从 141 KB 涨到 ~700 KB+。
-   `hand.rs` 的手写体路径已经接上 fallback，所以**字在子集内的**中文卡带标题能正常显示。
+2. **子集覆盖 GB2312 全集，但不覆盖 GBK/GB18030 独有字**（例如「翀」「锟」这类）。
+   中文 ROM 标题、收藏夹名、说明书正文里如果出现 GB2312 之外的字，仍然是豆腐块。
+   要彻底消灭得做 GBK 子集（约 2 万字，数 MB），这轮没做。
+   `hand.rs` 的手写体路径已经接上 fallback，所以 GB2312 内的中文卡带标题（走手写体渲染的）
+   也能正常显示——`tests/zh_font.rs` 里有真实标题的用例。
 3. **说明书（guide）正文**：mono 字体缺字时会回落 Noto，但列宽/换行是按 mono 的等宽字符算的
    （`cell()` 用 `'M'` 的 advance），中日韩宽字符会让该行实际宽度超出列数，右端可能被裁。
    UI 文案（帮助行、标题）已中文，正文排版没有做 CJK 感知。中文说明书建议关掉 wrap 用平移看。
-4. **屏幕键盘键帽**（Space / Shift / Delete / Done）仍是英文，且输入法只有 ASCII 布局：
-   中文昵称得靠 OS 侧其它方式，界面里打不出来。
+4. **设备上没有中文输入入口**（已核对）：`keyboard::Layout` 只有 `General`/`Host`/`Numeric` 三种
+   ASCII 布局，`KeyboardFor` 的 5 个用途（密码、收藏夹名、网络名、RomM 服务器/端口、昵称）都走它们，
+   所以昵称只能是拼音/英文，不会出现"中文昵称豆腐块"。
+   **但**收藏夹名/ROM 文件名是另一回事：`name_ok()` 允许任意 UTF-8，网页端或直接从卡上来的
+   `Config/collections/*.txt` 里可以出现中文名，ROM 文件名更是中文——这些走 `text::fit` +
+   `hand.rs` 的 fallback，GB2312 内的字现在都能正常显示（`tests/zh_font.rs` 有真实标题用例）。
+   屏幕键盘键帽字样（Space / Shift / Delete / Done）保持英文。
 5. **日期显示**：`ClockRow::Date` 的值仍是 `SEP 15 2026` 这种英文月份缩写；
    `date_time_text`（跑马灯时钟）同理。行标签「日期/时间/城市/时钟」已中文，值没重构。
 6. **运行时切换语言的重建范围**：`UiFaces`（菜单标签/取值/图例/toast/对话框）与 `NetworkSync` 会重建；

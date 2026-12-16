@@ -28,9 +28,9 @@ env:
   UPSTREAM_TAG: v1.16.0
   DIST: slot-v1.16.0-zh
   ZIP: slot-v1.16.0-zh-h700.zip
-  # sha256 of crates/slot-ui/assets/label.ttf at upstream v1.16.0. A tree that still
-  # carries this file has not been localized, and must not become a zh release.
-  UPSTREAM_LABEL_TTF_SHA: 27da758f4dcac9a65abe914c13b463b42982b9909bc65713424099f4810bd1e6
+  # Size of System/slot in upstream's v1.16.0 release, for the log only: the localized
+  # binary should be visibly bigger, because its font carries CJK glyphs.
+  UPSTREAM_BINARY_SIZE: 16991640
 
 jobs:
   build:
@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 90
     outputs:
       zip: ${{ steps.package.outputs.zip }}
-      localized: ${{ steps.chinese.outputs.localized }}
+      localized: ${{ steps.ship.outputs.localized }}
     steps:
       - uses: actions/checkout@v7
 
@@ -55,29 +55,14 @@ jobs:
           echo "runner: $(uname -s)-$(uname -m)"
           git --no-pager show -s --format='subject: %s' HEAD
 
-      # Fonts are include_bytes!'d into the binary and copied into System/web, so a
-      # localization that forgot to commit them still builds, and still ships English
-      # with missing glyphs. Say out loud which font this tree carries, before the
-      # 40 minutes of compiling.
-      - name: Check the tree carries the Chinese font
-        id: chinese
+      # Which fonts this tree carries is context for the log, not a gate: the gate is
+      # on the built binary, below, so that it does not depend on how the
+      # localization is arranged.
+      - name: Record the fonts this tree carries
         run: |
           set -eu
           git ls-files crates/slot-ui/assets web/public/fonts
-          sha256sum crates/slot-ui/assets/label.ttf crates/slot-ui/assets/DejaVuSansMono.ttf \
-            crates/slot-ui/assets/NoSmear.ttf crates/slot-ui/assets/SymbolsNerdFontMono-Regular.ttf \
-            web/public/fonts/label.ttf
-          test -s crates/slot-ui/assets/label.ttf
-          test -s web/public/fonts/label.ttf
-          label="$(sha256sum crates/slot-ui/assets/label.ttf | cut -d' ' -f1)"
-          localized=false
-          if [ "$label" != "$UPSTREAM_LABEL_TTF_SHA" ]; then
-            localized=true
-            echo "label.ttf differs from upstream v1.16.0: this tree is the localized one"
-          else
-            echo "::warning::label.ttf is byte-identical to upstream v1.16.0, so this tree is not localized. The build still runs, but no release will be published."
-          fi
-          echo "localized=$localized" >> "$GITHUB_OUTPUT"
+          sha256sum crates/slot-ui/assets/*.ttf web/public/fonts/*.ttf
 
       # bullseye is EOL: its security suite has been retired, so apt must not chase it
       # and must not reject indexes whose Valid-Until has passed.
@@ -96,6 +81,7 @@ jobs:
         run: task dist:device OUT="$DIST"
 
       - name: Check what is about to ship
+        id: ship
         run: |
           set -eu
           out="$DIST"
@@ -128,14 +114,31 @@ jobs:
           echo "--- System/ ---"
           find "$out/System" -maxdepth 1 | sort
           echo "--- sizes ---"
+          size="$(stat -c%s "$out/System/slot")"
+          echo "System/slot: $size bytes, upstream $UPSTREAM_TAG ships $UPSTREAM_BINARY_SIZE bytes"
+          if [ "$size" -le "$UPSTREAM_BINARY_SIZE" ]; then
+            echo "::warning::System/slot is no bigger than upstream's, so the font probably grew no CJK glyphs"
+          fi
           du -sh "$out" "$out/System/slot" "$out/System/web"
           sha256sum "$out/System/slot"
-          # Soft signal: localized literals may be encoded any way the UI chooses.
-          if grep -q -a -e '设置' -e '游戏' -e '存档' "$out/System/slot"; then
-            echo "found Chinese literals in System/slot"
-          else
-            echo "::warning::no plain Chinese literals found in System/slot"
+
+          # The gate proper: read the shipped binary, not the source tree. Rust string
+          # literals land in .rodata as UTF-8, so a localized build contains these
+          # byte sequences and an English one does not. Two independent hits, so that
+          # a coincidental byte match cannot pass on its own.
+          hits=0
+          for w in 设置 游戏 存档 系统 关闭 打开 开始 选择 网络 音量; do
+            if grep -qa "$w" "$out/System/slot"; then
+              echo "System/slot contains: $w"
+              hits=$((hits + 1))
+            fi
+          done
+          echo "Chinese words found in System/slot: $hits"
+          if [ "$hits" -lt 2 ]; then
+            echo "::error::System/slot carries no Chinese text, so this build is the English UI. Refusing to call it a localization."
+            exit 1
           fi
+          echo "localized=true" >> "$GITHUB_OUTPUT"
 
       - name: Package
         id: package
@@ -157,11 +160,7 @@ jobs:
   publish:
     name: release
     needs: build
-    # A push to zh only publishes a tree that the build job saw as localized; a manual
-    # dispatch that asked for a release always runs, and fails loudly if it is not.
-    if: |
-      (github.event_name == 'workflow_dispatch' && inputs.publish)
-      || (github.ref == 'refs/heads/zh' && needs.build.outputs.localized == 'true')
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || github.ref == 'refs/heads/zh'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -170,16 +169,6 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build.outputs.zip }}
-
-      - name: Refuse to publish an unlocalized tree
-        env:
-          LOCALIZED: ${{ needs.build.outputs.localized }}
-        run: |
-          set -eu
-          if [ "$LOCALIZED" != "true" ]; then
-            echo "::error::the build job says this tree still carries the upstream label.ttf, so it is not a Chinese localization"
-            exit 1
-          fi
 
       - name: Create the release
         env:

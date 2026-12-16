@@ -6,8 +6,10 @@
 
 ## 改了什么
 
-- 界面文案译为简体中文。
-- 界面字体换成 Noto Sans SC（子集），保留原有 ASCII 与符号字形；`System/web` 里的网页字体同步替换。
+- 设备端界面文案译为简体中文，覆盖主界面、设置菜单、快捷菜单、提示条等。
+- 新增 Noto Sans SC 子集字体（wght=400，`pyftsubset` 子集化）作为 CJK 回退字体，原有 label 字体与符号字形不动，ASCII 外观与上游一致。
+- 中文断行与文字度量按 CJK 规则处理（不再按西文词边界断行）。
+- 默认中文，可在 System 设置页最下面「语言 / Language」切回 English；选择写进 `Config/slot.state` 的 `language=zh|en`，切换即时生效（重建文字贴图，不需要重启）。
 
 功能与上游 v1.16.0 相同，未删改模拟器核心，未加入任何联网/遥测之类的额外行为。
 
@@ -30,13 +32,14 @@ cp -a slot-v1.16.0-zh/System/. /run/media/$USER/SD2/System/
 
 - 许可证全文随包提供：`System/licenses/noto-sans-sc-OFL.txt`，本 release 也单独附了一份。
 - 来源与子集化说明：`System/licenses/noto-sans-sc.meta`。
-- 本版对字体做了子集化（只保留 UI 用得到的字），按 OFL 1.1 原样分发，未使用许可证里的 Reserved Font Name "Source" 作为字体名称。
+- 本版用的是 Noto Sans SC wght=400 实例经 `pyftsubset` 子集化的版本（OFL 1.1 下的 Modified Version），按 OFL 原样分发，未使用许可证里的 Reserved Font Name "Source" 作为字体名称。源码仓库里字体文件旁边也有同一份许可证（`crates/slot-ui/assets/NotoSansSC-Subset.ttf.OFL.txt`）。
 
 其余组件（mgba MPL-2.0、gpsp / gambatte GPL-2.0、exfatprogs GPL-2.0 及内核补丁对应源码、bezels CC-BY-SA-4.0）的许可证与对应源码仍按上游方式随包放在 `System/licenses/`。
 
 ## 已知限制
 
 - 只针对 H700 机型（RG35XXSP 等）的 aarch64 设备树构建。
-- 中文化覆盖界面文案，不包含游戏内部的翻译（ROM 自带什么语言就是什么语言）。
+- **浏览器里的网页管理界面（`System/web`，即 Wi-Fi/Server 页面）仍是英文**，这一版没有翻。`System/web` 与设备端界面是两套独立实现，本次只做设备端。
+- 中文化覆盖设备端界面文案，不包含游戏内部的翻译（ROM 自带什么语言就是什么语言）。
 
 问题请提到本仓库，不要去打扰上游。

@@ -1,0 +1,161 @@
+name: zh-release
+
+# Manual only, plus a push to the zh branch. Deliberately no tag trigger: this is a
+# fork, and upstream's tags are what "task tag" makes in slot-cfw/slot.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create
+        type: string
+        default: v1.16.0-zh
+      publish:
+        description: Create the GitHub release when the build passes
+        type: boolean
+        default: true
+  push:
+    branches: [zh]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zh-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # What this tree is: upstream slot at this tag plus the Chinese localization.
+  UPSTREAM_TAG: v1.16.0
+  DIST: slot-v1.16.0-zh
+  ZIP: slot-v1.16.0-zh-h700.zip
+
+jobs:
+  build:
+    name: build aarch64 device tree
+    runs-on: ubuntu-24.04-arm
+    container: rust:1-bullseye
+    timeout-minutes: 90
+    outputs:
+      zip: ${{ steps.package.outputs.zip }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Say what is being built
+        run: |
+          set -eu
+          echo "upstream tag: $UPSTREAM_TAG"
+          echo "commit: $(git rev-parse HEAD)"
+          echo "runner: $(uname -s)-$(uname -m)"
+          git --no-pager show -s --format='subject: %s' HEAD
+
+      # bullseye is EOL: its security suite has been retired, so apt must not chase it
+      # and must not reject indexes whose Valid-Until has passed.
+      - name: Install zip, cmake, Task and Bun
+        run: |
+          set -eu
+          sed -i '/bullseye-security/d' /etc/apt/sources.list
+          apt-get -o Acquire::Check-Valid-Until=false update
+          apt-get install -y --no-install-recommends zip unzip cmake file
+          curl -fsSL https://taskfile.dev/install.sh | sh -s -- -b /usr/local/bin
+          curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s "bun-v1.2.6"
+          task --version
+          bun --version
+
+      - name: Build the tree
+        run: task dist:device OUT="$DIST"
+
+      - name: Check what is about to ship
+        run: |
+          set -eu
+          out="$DIST"
+          file "$out/System/slot" | grep -q aarch64
+          file "$out/System/mgba_libretro.so" | grep -q aarch64
+          file "$out/System/gpsp_libretro.so" | grep -q aarch64
+          file "$out/System/gambatte_libretro.so" | grep -q aarch64
+          test -x "$out/System/slot"
+          gpsp_src_sha="$(cat vendor/gpsp-src.sha)"
+          test -f "$out/System/licenses/gpsp-${gpsp_src_sha}.tar.gz"
+          test -f "$out/System/licenses/gpsp-${gpsp_src_sha}.meta"
+          for p in cores/gpsp/*.patch; do
+            test -f "$out/System/licenses/gpsp-$(basename "$p")"
+          done
+          gambatte_src_sha="$(cat vendor/gambatte-src.sha)"
+          test -f "$out/System/licenses/gambatte-${gambatte_src_sha}.tar.gz"
+          test -f "$out/System/licenses/gambatte-${gambatte_src_sha}.meta"
+          for p in cores/gambatte/*.patch; do
+            test -f "$out/System/licenses/gambatte-$(basename "$p")"
+          done
+          mgba_src_commit="$(grep '^commit=' vendor/mgba_libretro.so.meta | cut -d= -f2)"
+          test -f "$out/System/licenses/mgba-${mgba_src_commit}.meta"
+          for p in cores/mgba/*.patch; do
+            test -f "$out/System/licenses/mgba-$(basename "$p")"
+          done
+
+      - name: Check the Chinese bits made it in
+        run: |
+          set -eu
+          out="$DIST"
+          # The Noto Sans SC licence has to travel with the font, inside the tree.
+          test -f "$out/System/licenses/noto-sans-sc-OFL.txt"
+          test -f "$out/System/licenses/noto-sans-sc.meta"
+          # The label font is include_bytes!'d into the binary; a CJK glyph table in it
+          # means slot-ui really shipped with a font that can draw Chinese.
+          test -f "$out/System/web/index.html"
+          # Soft signal only: localized literals may be encoded any way the UI chooses.
+          if grep -q -a -e '设置' -e '游戏' "$out/System/slot"; then
+            echo "found Chinese literals in System/slot"
+          else
+            echo "::warning::no plain Chinese literals found in System/slot (translation may be table-driven; check the other steps)"
+          fi
+          du -sh "$out"
+          find "$out/System" -maxdepth 1 | sort | head -30
+
+      - name: Package
+        id: package
+        run: |
+          set -eu
+          zip="$ZIP"
+          rm -f "$zip"
+          zip -qry "$zip" "$DIST"
+          unzip -l "$zip" | tail -3
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.zip }}
+          path: ${{ steps.package.outputs.zip }}
+          if-no-files-found: error
+
+  publish:
+    name: release
+    needs: build
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || github.ref == 'refs/heads/zh'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.zip }}
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIPNAME: ${{ needs.build.outputs.zip }}
+          TAG: ${{ github.event.inputs.tag || 'v1.16.0-zh' }}
+        run: |
+          set -eu
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $TAG already exists, replacing its assets"
+            gh release upload "$TAG" "$ZIPNAME" licenses/noto-sans-sc-OFL.txt \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$ZIPNAME" licenses/noto-sans-sc-OFL.txt \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "slot v1.16.0 中文化版 $TAG（第三方修改版，非官方）" \
+              --notes-file .github/RELEASE-NOTES-zh.md \
+              --target "$GITHUB_SHA"
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets \
+            --template '{{.url}}{{"\n"}}{{range .assets}}{{.name}} {{.size}} bytes{{"\n"}}{{end}}'

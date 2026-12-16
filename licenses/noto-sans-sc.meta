@@ -1,0 +1,6 @@
+name=Noto Sans SC
+version=Google Fonts ofl/notosanssc (sans-serif, Simplified Chinese), fetched 2026-12-16
+source=https://github.com/google/fonts/tree/main/ofl/notosanssc
+license=SIL Open Font License 1.1
+license_file=noto-sans-sc-OFL.txt
+modified=subset for the slot UI label font (Latin, symbols and the CJK glyphs the UI uses)

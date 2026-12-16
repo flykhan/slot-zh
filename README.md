@@ -1,3 +1,10 @@
+> [!IMPORTANT]
+> **中文化修改版：这是 slot v1.16.0 的简体中文版本，由第三方构建发布，非官方发布，与 slot 作者无关。**
+> Chinese localization of slot **v1.16.0**, built and released here by a third party.
+> Upstream: <https://github.com/slot-cfw/slot> · 下载见本仓库 Releases 的 `v1.16.0-zh` · 构建流水线见 `.github/workflows/zh-release.yml`
+>
+> 本仓库从上游 `v1.16.0` 的树分出：只做界面中文化与字体替换，另外删掉上游的 `release.yml` / `lint.yml` / `pages.yml`（这套 tag 校验与站点发布对 fork 没意义），换成本仓库自己的 `zh-release.yml`。其余问题请提到本仓库，不要去打扰上游。
+
 <div align="center">
 
 <img align="top" src=".github/resources/hero.webp" width="100%" alt="slot. A bespoke, Game Boy-centric frontend for the Anbernic RG SP."><br><a href="https://github.com/slot-cfw/slot/releases/latest"><img align="top" src="https://badges.slot-cfw.fyi/release.svg" width="20.7142%" alt="Download"></a><a href="https://slot-cfw.fyi"><img align="top" src=".github/resources/badges/guide.svg" width="19.5238%" alt="Guide"></a><a href="https://discord.gg/NYRWsSuPUu"><img align="top" src=".github/resources/badges/discord.svg" width="19.5238%" alt="Discord"></a><a href="https://github.com/slot-cfw/slot/stargazers"><img align="top" src="https://badges.slot-cfw.fyi/stars.svg" width="19.5238%" alt="Stars"></a><a href="https://github.com/slot-cfw/slot/releases"><img align="top" src="https://badges.slot-cfw.fyi/downloads.svg" width="20.7142%" alt="Downloads"></a>
